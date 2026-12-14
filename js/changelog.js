@@ -9,6 +9,22 @@
  */
 const CA_CHANGELOG = [
     {
+        version: '5.0.2',
+        date: '2026-12-14',
+        th: {
+            title: 'แก้ POI จาก Wayfarer ไม่โหลด',
+            items: [
+                'PokeStop และ Gym จาก Wayfarer โหลดตามปกติแล้ว แม้ Campfire Token จะหมดอายุ (Power Spot จะแจ้งให้ขอ Token ใหม่)',
+            ],
+        },
+        en: {
+            title: 'Fixed Wayfarer POIs not loading',
+            items: [
+                'Wayfarer PokéStops and Gyms now load even when the Campfire token has expired (Power Spots will ask for a new token)',
+            ],
+        },
+    },
+    {
         version: '5.0.1',
         date: '2026-12-14',
         th: {

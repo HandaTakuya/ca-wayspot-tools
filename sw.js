@@ -1,5 +1,5 @@
 // อัปเดตเวอร์ชัน: เปลี่ยน APP_VERSION ให้ตรงกับ ?v= ใน index.html
-const APP_VERSION = '5.0.1';
+const APP_VERSION = '5.0.2';
 const STATIC_CACHE = `wayspot-static-v${APP_VERSION}`;
 // ไลบรารีจาก CDN ล็อกเวอร์ชันใน URL อยู่แล้ว เลยใช้ cache เดียวข้ามเวอร์ชันแอปได้
 const CDN_CACHE = 'wayspot-cdn-v1';

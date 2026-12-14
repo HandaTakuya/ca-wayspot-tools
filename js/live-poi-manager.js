@@ -443,29 +443,43 @@ window.CA_LivePOI = (function () {
             maxLng: b.getEast(),
         });
 
+        const url = `${API_BASE}?${params.toString()}`;
         const tok = getToken();
+        // ส่ง token เฉพาะตอนเปิดชั้น Power Spot และ token ยังไม่หมดอายุ (ดูจาก exp
+        // ใน JWT) — token ที่หมดอายุแล้วทำให้ server ตอบ 401 ทั้ง request จน
+        // PokeStop/Gym ซึ่งไม่ต้องใช้ token ไม่ถูกโหลดไปด้วย
+        const tokenExpired = getTokenStatus().expired;
+        const sendToken = !!(tok && tok.bearerToken && visible.powerspot && !tokenExpired);
         const headers = {};
-        if (tok && tok.bearerToken && visible.powerspot) {
+        if (sendToken) {
             headers['Authorization'] = 'Bearer ' + tok.bearerToken;
             if (tok.csrfToken) headers['X-Csrf-Token'] = tok.csrfToken;
         }
 
         setStatus('loading');
         try {
-            const res = await fetch(`${API_BASE}?${params.toString()}`, { headers, signal: controller.signal });
+            let res = await fetch(url, { headers, signal: controller.signal });
+            // token ถูกปฏิเสธ (หมดอายุ/ถูก revoke ก่อน exp) — ยิงซ้ำแบบไม่แนบ token
+            // เพื่อให้ยังได้ PokeStop/Gym ตามปกติ แล้วค่อยแจ้งว่า token ใช้ไม่ได้
+            let tokenRejected = false;
+            if (!res.ok && sendToken) {
+                tokenRejected = true;
+                res = await fetch(url, { signal: controller.signal });
+            }
             if (!res.ok) {
                 let body = null;
                 try { body = await res.json(); } catch (e) {}
-                if (res.status === 401) {
-                    setStatus('token-error');
-                } else {
-                    setStatus('fetch-error', body && body.error);
-                }
+                setStatus('fetch-error', body && body.error);
                 return;
             }
             const json = await res.json();
             reconcile(json.pois || []);
-            setStatus('ok');
+            if (tokenRejected || (visible.powerspot && tokenExpired)) {
+                setStatus('token-error');
+                renderTokenStatusUI();
+            } else {
+                setStatus('ok');
+            }
         } catch (e) {
             if (e.name !== 'AbortError') {
                 // fetch() throws the same TypeError for "offline" and for a

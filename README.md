@@ -1,4 +1,4 @@
-# 📍 CA Wayspot Tools (v5.0.1)
+# 📍 CA Wayspot Tools (v5.0.2)
 
 ![CA Wayspot Tools Preview](./img/preview.png)
 
@@ -8,7 +8,11 @@ CA Wayspot Tools คือเว็บแอปพลิเคชัน (PWA) �
 
 ---
 
-## 🆕 สิ่งใหม่ใน v5.0.1
+## 🆕 สิ่งใหม่ใน v5.0.2
+
+- แก้ POI จาก Wayfarer (PokeStop/Gym) ไม่โหลดเมื่อ Campfire Token หมดอายุ: ตอนนี้โหลดตามปกติ ส่วน Power Spot จะแจ้งให้ขอ Token ใหม่
+
+## สิ่งใหม่ใน v5.0.1
 
 - **ใช้งานออฟไลน์ได้** Service Worker กลับมาทำงาน: cache ไฟล์แอปและไลบรารีไว้ เปิดแอปได้แม้ไม่มีเน็ต
 - **ไอคอนแอปใหม่** สำหรับติดตั้งเป็น PWA (`img/icons/`)
