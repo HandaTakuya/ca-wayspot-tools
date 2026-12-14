@@ -13,7 +13,8 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Wayspot">
     <meta name="theme-color" content="#000000">
-    <link rel="apple-touch-icon" href="https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png">
+    <link rel="apple-touch-icon" href="img/icons/icon-180.png">
+    <link rel="icon" type="image/svg+xml" href="img/icons/icon.svg">
     <title>CA Wayspot Tools</title>
 
     <!-- ธีมก่อน paint (กันจอกระพริบสีตอนโหลด) — ค่าเดียวกับ CA_UI.setTheme -->
@@ -763,6 +764,16 @@
     <script src="js/ui-shell.js?v=5.0.1"></script>
     <script src="js/dpu-config.js?v=5.0.1"></script>
     <script src="js/dpu-account.js?v=5.0.1"></script>
+    <script>
+        // Service Worker: ใช้งานออฟไลน์ + cache ไลบรารี (ดู sw.js)
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', function () {
+                navigator.serviceWorker.register('./sw.js').catch(function (err) {
+                    console.warn('SW register failed', err);
+                });
+            });
+        }
+    </script>
 </body>
 
 </html>
