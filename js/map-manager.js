@@ -105,28 +105,40 @@ this.layers.gmap_street = L.tileLayer('https://{s}.google.com/vt/lyrs=m&x={x}&y=
         }
     },
 
+    // วาดทุก cell ของ level เดียวกันรวมเป็น polyline ก้อนเดียวบน canvas renderer
+    // (เดิมสร้าง L.polygon แยกทีละ cell เป็น SVG path — ที่ zoom 15 จอ 1440x900
+    // L17 ได้ ~6,800 path ต่อการ pan/zoom หนึ่งครั้ง ทำให้แผนที่กระตุกหนัก)
     drawS2Level(level, styleOptions) {
         try {
+            if (!this._s2Renderer) this._s2Renderer = L.canvas({ padding: 0.1 });
             const bounds = this.map.getBounds().pad(0.1);
             const center = this.map.getCenter();
             const startCell = S2.S2Cell.FromLatLng(center, level);
             const queue = [startCell.toHilbertQuadkey()];
             const seen = new Set();
+            const rings = [];
 
-            while (queue.length > 0) {
-                const key = queue.shift();
+            for (let qi = 0; qi < queue.length; qi++) {
+                const key = queue[qi];
                 if (seen.has(key)) continue;
                 seen.add(key);
                 const cell = S2.S2Cell.FromHilbertQuadKey(key);
                 const corners = cell.getCornerLatLngs();
-                const inBounds = corners.some(p => bounds.contains([p.lat, p.lng]));
-                const centerInBounds = bounds.contains([cell.getLatLng().lat, cell.getLatLng().lng]);
+                const c = cell.getLatLng();
+                const inBounds = corners.some(p => bounds.contains([p.lat, p.lng])) || bounds.contains([c.lat, c.lng]);
 
-                if (inBounds || centerInBounds) {
-                    const latlngs = corners.map(p => [p.lat, p.lng]);
-                    this.s2LayerGroup.addLayer(L.polygon(latlngs, styleOptions));
-                    cell.getNeighbors().forEach(n => queue.push(n.toHilbertQuadkey()));
+                if (inBounds) {
+                    const ring = corners.map(p => [p.lat, p.lng]);
+                    ring.push(ring[0]); // ปิด ring ให้ครบ 4 ด้าน
+                    rings.push(ring);
+                    cell.getNeighbors().forEach(n => {
+                        const nk = n.toHilbertQuadkey();
+                        if (!seen.has(nk)) queue.push(nk);
+                    });
                 }
+            }
+            if (rings.length) {
+                this.s2LayerGroup.addLayer(L.polyline(rings, Object.assign({}, styleOptions, { renderer: this._s2Renderer })));
             }
         } catch (e) {
             console.error("S2 Grid error: ", e);

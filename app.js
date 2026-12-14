@@ -36,8 +36,6 @@ window.CAWayspotApp = (function () {
         'gym': '#ff3b30',
         'caspot': '#0bd3cd',
         'cagym': '#af52de',
-        'clwayspot': '#f7931e',
-        'clgymwayspot': '#90ee90',
         'powerspot': '#911042'
     };
     let storedColors = JSON.parse(localStorage.getItem('caWayspotColors'));
@@ -95,6 +93,44 @@ window.CAWayspotApp = (function () {
 
     // ซ่อน/แสดงทุกจุดของ type เดียวกันพร้อมกัน — ใช้จาก checkbox "ซ่อนทั้งหมด"
     // ที่หัวข้อแต่ละ category ใน list modal
+    // วาดหมุด/วง/ป๊อปอัปของประเภทนี้ใหม่ (สี/รูป/ชื่อของ POI กำหนดเองเปลี่ยน หรือประเภทถูกลบ)
+    function refreshSpotsOfType(type) {
+        for (let id in CA_Map.spotsData) {
+            const s = CA_Map.spotsData[id];
+            if (s.type !== type) continue;
+            const style = getStyleByType(s.type);
+            s.marker.setIcon(createCustomIcon(s.imgUrl, style.color, s.type, s.locked));
+            s.circle.setStyle({ color: style.color, fillColor: style.color });
+            updatePopupContent(id);
+            updateSpotVisibility(s);
+        }
+        refreshInfoPanel(document.getElementById('info-search-input') ? document.getElementById('info-search-input').value : '');
+    }
+
+    // นับจุดของประเภทนี้ในทุกโปรเจกต์ (โปรเจกต์ที่เปิดอยู่นับจากแผนที่)
+    function countSpotsOfType(type) {
+        let n = Object.values(CA_Map.spotsData).filter(s => s.type === type).length;
+        CA_Storage.projects.forEach(p => {
+            if (p.id !== CA_Storage.activeProjectId) n += (p.data || []).filter(s => s.type === type).length;
+        });
+        return n;
+    }
+
+    // เปลี่ยนประเภทของทุกจุดที่เป็น fromType (ใช้ตอนลบ POI กำหนดเอง) ในทุกโปรเจกต์
+    function retypeSpots(fromType, toType) {
+        let changed = false;
+        CA_Storage.projects.forEach(p => {
+            if (p.id === CA_Storage.activeProjectId) return;
+            (p.data || []).forEach(s => { if (s.type === fromType) { s.type = toType; changed = true; } });
+        });
+        if (changed) CA_Storage.saveAll();
+        const touched = [];
+        for (let id in CA_Map.spotsData) {
+            if (CA_Map.spotsData[id].type === fromType) { CA_Map.spotsData[id].type = toType; touched.push(id); }
+        }
+        if (touched.length) { refreshSpotsOfType(toType); saveToStorage(); }
+    }
+
     function setAllHiddenForType(type, hidden) {
         for (let id in CA_Map.spotsData) {
             const spot = CA_Map.spotsData[id];
@@ -185,6 +221,11 @@ window.CAWayspotApp = (function () {
         const activeProject = CA_Storage.getActiveProject();
         if (activeProject && activeProject.data) {
             activeProject.data = activeProject.data.filter(s => s.type !== 'none'); // Remove legacy 'none' data
+            let migrated = false;
+            activeProject.data.forEach(s => {
+                if (LEGACY_TYPE_MAP[s.type]) { s.type = LEGACY_TYPE_MAP[s.type]; migrated = true; }
+            });
+            if (migrated) CA_Storage.saveAll();
             activeProject.data.forEach(spotData => {
                 createSpot(L.latLng(spotData.lat, spotData.lng), spotData, false);
             });
@@ -192,15 +233,22 @@ window.CAWayspotApp = (function () {
         refreshProjectListUI();
     }
 
+    const BUILTIN_TYPES = ['pokestop', 'gym', 'caspot', 'cagym', 'powerspot'];
+    const customType = (type) => (window.CA_CustomTypes ? CA_CustomTypes.get(type) : null);
+    // ประเภทที่รู้จักทั้งหมดตามลำดับที่แสดง: ในตัว + POI กำหนดเอง (js/custom-types.js)
+    const allTypes = () => BUILTIN_TYPES.concat(window.CA_CustomTypes ? CA_CustomTypes.list().map(x => x.id) : []);
+    const OTHER_TYPE_COLOR = '#8e8e93';
+
     function getStyleByType(type) {
+        const ct = customType(type);
+        if (ct) return { color: ct.color, fillColor: ct.color, typeName: ct.name };
+        if (!BUILTIN_TYPES.includes(type)) return { color: OTHER_TYPE_COLOR, fillColor: OTHER_TYPE_COLOR, typeName: 'Other' };
         const color = currentColors[type] || defaultColors[type] || '#007aff';
         const typeMap = {
             'pokestop': 'PokeStop',
             'gym': 'Gym',
             'caspot': 'CA PokeStop',
             'cagym': 'CA Gym',
-            'clwayspot': 'CL Wayspot',
-            'clgymwayspot': 'CL Gym Wayspot',
             'powerspot': 'Power Spot'
         };
         return { color: color, fillColor: color, typeName: typeMap[type] || 'Unknown' };
@@ -212,16 +260,15 @@ window.CAWayspotApp = (function () {
             'gym': 'https://lh3.googleusercontent.com/fs2mYM4r9Qq93ejdOP_2lwefRNLVa9tqmJW7XXwqNhMCMXNKwoJoFuMboBpXwnKUf7fJGImbajM9mHAOMlndt5A-Ts9Qh9f_t6YoaQ6u=s0',
             'caspot': 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQcm3QbkubsZfLk4kiEHCdzIe3nezdt3yU4dA&s',
             'cagym': 'https://lh3.googleusercontent.com/p-LbBPtPAKKNNZFMYy84f35FFaEpZBSEfPKx0xK9t48a_SJwaeBEBGOzrPOu0vtcKnnWSe9FpVyt25Rh8PoKldVKlOm9B5iTweq8Ox8=s0',
-            'clwayspot': 'https://lh3.googleusercontent.com/1X_n9YMH-P-LMVfeaMffmx49EiRxFGX4CZceamtAbsjHUqZsXoKcLQzV5SH_XOafm4Egex7se7yhr64e_ADEDTw5jQx25K3pmKjW',
-            'clgymwayspot': 'https://lh3.googleusercontent.com/1X_n9YMH-P-LMVfeaMffmx49EiRxFGX4CZceamtAbsjHUqZsXoKcLQzV5SH_XOafm4Egex7se7yhr64e_ADEDTw5jQx25K3pmKjW',
             'powerspot': 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAgMTAwIj4KICA8Y2lyY2xlIGN4PSI1MCIgY3k9IjUwIiByPSI0NSIgZmlsbD0iIzkxMTA0MiIgLz4KICA8cGF0aCBkPSJNNDggMjAgTDMwIDU1IEw1MCA1NSBMNDUgODAgTDcwIDQ1IEw1MCA0NSBaIiBmaWxsPSIjZmZmZmZmIiAvPgo8L3N2Zz4='
         };
-        return imgUrl || defaultImages[type] || 'https://upload.wikimedia.org/wikipedia/commons/thumb/5/51/Pokebola-pokeball-png-0.png/600px-Pokebola-pokeball-png-0.png';
+        const ct = customType(type);
+        return imgUrl || defaultImages[type] || (ct && ct.img) || 'https://upload.wikimedia.org/wikipedia/commons/thumb/5/51/Pokebola-pokeball-png-0.png/600px-Pokebola-pokeball-png-0.png';
     }
 
     function createCustomIcon(imgUrl, borderColor, type, locked = false) {
         let iconSize = parseInt(document.getElementById('setting-icon-size').value) || 36;
-        const lockBadge = locked ? `<span class="lock-badge">🔒</span>` : '';
+        const lockBadge = locked ? `<span class="lock-badge"><svg class="ic"><use href="#i-lock"/></svg></span>` : '';
         return L.divIcon({
             className: 'custom-icon-wrapper',
             html: `<div class="custom-icon-inner"><img crossorigin="anonymous" src="${getImageUrl(imgUrl, type)}" class="custom-marker${locked ? ' marker-locked' : ''}" style="border-color: ${borderColor}; width: ${iconSize}px; height: ${iconSize}px;" onerror="this.src='https://upload.wikimedia.org/wikipedia/commons/thumb/5/51/Pokebola-pokeball-png-0.png/600px-Pokebola-pokeball-png-0.png'">${lockBadge}</div>`,
@@ -229,8 +276,13 @@ window.CAWayspotApp = (function () {
         });
     }
 
+    // ประเภท CL ถูกเอาออกแล้ว (v5.0.0) — จุดเก่าที่เป็น CL แปลงเป็นประเภท CA ที่ใกล้ที่สุด
+    // แทนการลบทิ้ง เพื่อไม่ให้ตำแหน่งที่วางแผนไว้หาย (โหลด, นำเข้าไฟล์, ทำงานร่วมกัน ผ่านตรงนี้ทั้งหมด)
+    const LEGACY_TYPE_MAP = { clwayspot: 'caspot', clgymwayspot: 'cagym' };
+
     function createSpot(latlng, savedData = null, isFromClick = false) {
-        const type = savedData ? savedData.type : document.getElementById('spotType').value;
+        const rawType = savedData ? savedData.type : document.getElementById('spotType').value;
+        const type = LEGACY_TYPE_MAP[rawType] || rawType;
         const name = savedData ? savedData.name : (document.getElementById('spotName').value || CA_UI.t('unnamedAlert'));
         const imgUrl = savedData ? savedData.imgUrl : document.getElementById('spotImage').value;
         let radius = savedData ? savedData.radius : parseInt(document.getElementById('spotRadius').value);
@@ -288,7 +340,8 @@ window.CAWayspotApp = (function () {
             circle.setLatLng(pos);
             CA_Map.spotsData[currentId].lat = pos.lat;
             CA_Map.spotsData[currentId].lng = pos.lng;
-            updatePopupContent(currentId);
+            // popup ปิดอยู่ระหว่างลาก — สร้าง HTML ใหม่ครั้งเดียวตอน dragend พอ
+            // (เดิมสร้างใหม่ทุก mousemove)
         });
         marker.on('dragend', (e) => {
             const newPos = e.target.getLatLng();
@@ -324,13 +377,12 @@ window.CAWayspotApp = (function () {
         const spot = CA_Map.spotsData[id];
         if (!spot) return;
         const styleInfo = getStyleByType(spot.type);
-        const typeLabel = CA_UI.t({
+        const ctLabel = customType(spot.type);
+        const typeLabel = ctLabel ? ctLabel.name : CA_UI.t({
             'pokestop': 'optPokestop',
             'gym': 'optGym',
             'caspot': 'optCaPokestop',
             'cagym': 'optCaGym',
-            'clwayspot': 'optClWayspot',
-            'clgymwayspot': 'optClGymWayspot',
             'powerspot': 'optPowerSpot'
         }[spot.type] || 'Unknown').replace(/ [🔵🔴🌸🟣🍊🟡🟢]/, '');
         const content = CA_UI.spotCardHTML({
@@ -339,8 +391,8 @@ window.CAWayspotApp = (function () {
             color: styleInfo.color,
             imgUrl: getImageUrl(spot.imgUrl, spot.type),
             corner: `
-                <button class="spot-card-btn${spot.locked ? ' active' : ''}" onclick="window.CAWayspotApp.toggleLock('${id}')" title="${spot.locked ? CA_UI.t('btnUnlock') : CA_UI.t('btnLock')}">${spot.locked ? '🔓' : '🔒'}</button>
-                <button class="spot-card-btn${spot.hidden ? ' active' : ''}" onclick="window.CAWayspotApp.toggleHidden('${id}')" title="${spot.hidden ? CA_UI.t('btnShowSpot') : CA_UI.t('btnHideSpot')}">${spot.hidden ? '🙈' : '👁'}</button>`,
+                <button class="spot-card-btn${spot.locked ? ' active' : ''}" onclick="window.CAWayspotApp.toggleLock('${id}')" title="${spot.locked ? CA_UI.t('btnUnlock') : CA_UI.t('btnLock')}"><svg class="ic"><use href="#i-${spot.locked ? 'unlock' : 'lock'}"/></svg></button>
+                <button class="spot-card-btn${spot.hidden ? ' active' : ''}" onclick="window.CAWayspotApp.toggleHidden('${id}')" title="${spot.hidden ? CA_UI.t('btnShowSpot') : CA_UI.t('btnHideSpot')}"><svg class="ic"><use href="#i-${spot.hidden ? 'eye-off' : 'eye'}"/></svg></button>`,
             badges: spot.source === 'wayfarer' ? [`<span class="spot-card-badge">📡 ${CA_UI.t('livePoiFromWayfarerSuffix')}</span>`] : [],
             boxes: [
                 { label: CA_UI.t('radiusLabel').replace(' (เมตร)', '').replace(' (meters)', ''), value: `${spot.radius} m`, wide: true },
@@ -356,16 +408,18 @@ window.CAWayspotApp = (function () {
     }
 
     function refreshInfoPanel(filterText = '') {
-        const htmlData = { 'pokestop': '', 'gym': '', 'caspot': '', 'cagym': '', 'clwayspot': '', 'clgymwayspot': '', 'powerspot': '' };
-        const counts = { 'pokestop': 0, 'gym': 0, 'caspot': 0, 'cagym': 0, 'clwayspot': 0, 'clgymwayspot': 0, 'powerspot': 0 };
-        const hiddenCounts = { 'pokestop': 0, 'gym': 0, 'caspot': 0, 'cagym': 0, 'clwayspot': 0, 'clgymwayspot': 0, 'powerspot': 0 };
+        // ประเภทที่ไม่รู้จัก (POI กำหนดเองที่ถูกลบ/ยังไม่ซิงก์/มาจากห้องทำงานร่วมกัน) รวมไว้ใน "อื่นๆ"
+        const OTHER = '_other';
+        const htmlData = {}, counts = {}, hiddenCounts = {};
+        allTypes().concat(OTHER).forEach(k => { htmlData[k] = ''; counts[k] = 0; hiddenCounts[k] = 0; });
+        const bucketOf = (type) => (type in counts ? type : OTHER);
         filterText = filterText.toLowerCase();
 
         for (let id in CA_Map.spotsData) {
             const spot = CA_Map.spotsData[id];
             if (filterText && !spot.name.toLowerCase().includes(filterText)) continue;
             const latlngText = `${spot.lat.toFixed(5)}, ${spot.lng.toFixed(5)}`;
-            htmlData[spot.type] += `
+            htmlData[bucketOf(spot.type)] += `
                 <div class="info-item${spot.hidden ? ' info-item-hidden' : ''}">
                     <input type="checkbox" class="info-item-checkbox" ${spot.hidden ? '' : 'checked'}
                         title="${CA_UI.t('hideItemTooltip')}"
@@ -382,8 +436,8 @@ window.CAWayspotApp = (function () {
                         <span class="info-item-chevron">›</span>
                     </div>
                 </div>`;
-            counts[spot.type]++;
-            if (spot.hidden) hiddenCounts[spot.type]++;
+            counts[bucketOf(spot.type)]++;
+            if (spot.hidden) hiddenCounts[bucketOf(spot.type)]++;
         }
 
         let finalHTML = "";
@@ -392,23 +446,23 @@ window.CAWayspotApp = (function () {
             { id: 'gym', name: CA_UI.t('optGym'), color: '#ff3b30' },
             { id: 'caspot', name: CA_UI.t('optCaPokestop'), color: '#0bd3cd' },
             { id: 'cagym', name: CA_UI.t('optCaGym'), color: '#af52de' },
-            { id: 'clwayspot', name: CA_UI.t('optClWayspot'), color: '#f7931e' },
-            { id: 'clgymwayspot', name: CA_UI.t('optClGymWayspot'), color: '#90ee90' },
             { id: 'powerspot', name: CA_UI.t('optPowerSpot') || 'Power Spot', color: '#911042' }
         ];
+        if (window.CA_CustomTypes) CA_CustomTypes.list().forEach(x => cats.push({ id: x.id, name: x.name, color: x.color, custom: true }));
+        if (counts[OTHER] > 0) cats.push({ id: OTHER, name: CA_UI.t('ctOther'), color: OTHER_TYPE_COLOR, custom: true, noHideAll: true });
 
         cats.forEach(c => {
             const content = htmlData[c.id] || `<div class="info-empty">-</div>`;
             // checkbox "ซ่อนทั้งหมด" ของ category — checked เมื่อยังมีจุดที่แสดงอยู่
             // อย่างน้อย 1 จุด, unchecked เมื่อซ่อนหมดทุกจุดแล้ว (ไม่โชว์เลยถ้าไม่มีจุด)
             const allHidden = counts[c.id] > 0 && hiddenCounts[c.id] === counts[c.id];
-            const headerCheckbox = counts[c.id] > 0
+            const headerCheckbox = counts[c.id] > 0 && !c.noHideAll
                 ? `<label class="info-category-hideall" title="${CA_UI.t('hideAllTooltip')}" onclick="event.stopPropagation()">
                      <input type="checkbox" ${allHidden ? '' : 'checked'} onchange="window.CAWayspotApp.setAllHiddenForType('${c.id}', !this.checked)">
                    </label>`
                 : '';
             finalHTML += `<div class="info-category" style="--cat-color: ${c.color};"><h4>
-                <span class="info-category-title">${c.name.split(' ')[0]} ${c.name.split(' ')[1] || ''}</span>
+                <span class="info-category-title">${c.custom ? CA_UI.escapeHTML(c.name) : `${c.name.split(' ')[0]} ${c.name.split(' ')[1] || ''}`}</span>
                 <span class="info-category-count">${counts[c.id]}</span>
                 ${headerCheckbox}
             </h4>${content}</div>`;
@@ -470,13 +524,16 @@ window.CAWayspotApp = (function () {
             const isActive = p.id === CA_Storage.activeProjectId;
             const item = document.createElement('div');
             item.className = `project-item ${isActive ? 'active' : ''}`;
+            const ico = (n) => `<svg class="ic ic-sm"><use href="#i-${n}"/></svg>`;
             item.innerHTML = `
+                <span class="project-item-radio"></span>
                 <span class="project-item-name">
-                    ${isActive ? '📍 ' : ''}${CA_UI.escapeHTML(p.name)} (${p.data.length})
+                    <b>${CA_UI.escapeHTML(p.name)}</b>
+                    <small>${p.data.length} ${CA_UI.t('uiSpots')}</small>
                 </span>
-                <button class="btn-icon btn-project-action btn-duplicate-project" data-id="${p.id}" title="Duplicate">📋</button>
-                <button class="btn-icon btn-project-action btn-rename-project" data-id="${p.id}">✏️</button>
-                <button class="btn-icon btn-project-action btn-delete-project" data-id="${p.id}">🗑️</button>
+                <button class="btn-icon btn-project-action btn-duplicate-project" data-id="${p.id}" title="Duplicate" aria-label="Duplicate">${ico('copy')}</button>
+                <button class="btn-icon btn-project-action btn-rename-project" data-id="${p.id}" aria-label="Rename">${ico('pencil')}</button>
+                <button class="btn-icon btn-project-action btn-delete-project" data-id="${p.id}" aria-label="Delete">${ico('trash')}</button>
             `;
             item.addEventListener('click', (e) => { if (!e.target.closest('.btn-icon')) switchProject(p.id); });
             item.querySelector('.btn-duplicate-project').addEventListener('click', (e) => { e.stopPropagation(); duplicateProject(p.id); });
@@ -712,12 +769,11 @@ window.CAWayspotApp = (function () {
         });
         safeListen('setting-s2grid', 'change', () => CA_Map.updateS2Grid(document.getElementById('setting-s2grid').checked));
         
-        ['filter-pokestop', 'filter-gym', 'filter-caspot', 'filter-cagym', 'filter-clwayspot', 'filter-clgymwayspot', 'filter-powerspot'].forEach(id => {
-            safeListen(id, 'change', () => {
-                for (let sid in CA_Map.spotsData) {
-                    updateSpotVisibility(CA_Map.spotsData[sid]);
-                }
-            });
+        // สวิตช์ซ่อน/แสดงต่อประเภท — ใช้ delegation เพราะแถว POI กำหนดเองถูกสร้างใหม่ได้ตลอด
+        const typeListGroup = document.querySelector('#acc-styles .type-list');
+        if (typeListGroup) typeListGroup.addEventListener('change', (e) => {
+            if (e.target.type !== 'checkbox' || !e.target.id.startsWith('filter-')) return;
+            for (let sid in CA_Map.spotsData) updateSpotVisibility(CA_Map.spotsData[sid]);
         });
 
         // Live POI Layer Listeners (PokéStop/Gym/Power Spot จริงจาก Niantic)
@@ -813,7 +869,7 @@ window.CAWayspotApp = (function () {
         }
 
         // Custom Wayspot Colors Listeners
-        ['pokestop', 'gym', 'caspot', 'cagym', 'clwayspot', 'clgymwayspot', 'powerspot'].forEach(type => {
+        ['pokestop', 'gym', 'caspot', 'cagym', 'powerspot'].forEach(type => {
             safeListen('color-' + type, 'change', (e) => {
                 currentColors[type] = e.target.value;
                 localStorage.setItem('caWayspotColors', JSON.stringify(currentColors));
@@ -833,7 +889,7 @@ window.CAWayspotApp = (function () {
         safeListen('btn-reset-colors', 'click', () => {
             currentColors = { ...defaultColors };
             localStorage.removeItem('caWayspotColors');
-            ['pokestop', 'gym', 'caspot', 'cagym', 'clwayspot', 'clgymwayspot', 'powerspot'].forEach(type => {
+            ['pokestop', 'gym', 'caspot', 'cagym', 'powerspot'].forEach(type => {
                 document.getElementById('color-' + type).value = currentColors[type];
                 const style = getStyleByType(type);
                 for (let id in CA_Map.spotsData) {
@@ -911,12 +967,12 @@ window.CAWayspotApp = (function () {
 
         safeListen('btn-capture', 'click', async () => {
             const btn = document.getElementById('btn-capture');
-            btn.innerText = '⌛';
+            btn.classList.add('is-busy');
             try {
                 // Simplified capture for refactoring demo
                 const dataUrl = await htmlToImage.toPng(document.getElementById('map'), { pixelRatio: 1 });
                 const link = document.createElement('a'); link.download = `wayspot_${new Date().getTime()}.png`; link.href = dataUrl; link.click();
-            } finally { btn.innerText = '📸'; }
+            } finally { btn.classList.remove('is-busy'); }
         });
 
         safeListen('btn-new-project', 'click', () => {
@@ -1554,12 +1610,13 @@ window.CAWayspotApp = (function () {
         CA_UI.setTheme(CA_UI.currentTheme);
 
         // Initialize Color Pickers
-        ['pokestop', 'gym', 'caspot', 'cagym', 'clwayspot', 'clgymwayspot', 'powerspot'].forEach(type => {
+        ['pokestop', 'gym', 'caspot', 'cagym', 'powerspot'].forEach(type => {
             const el = document.getElementById('color-' + type);
             if (el) el.value = currentColors[type];
         });
         
         setupEventListeners();
+        if (window.CA_CustomTypes) CA_CustomTypes.onChange(refreshSpotsOfType);
 
         // Load Initial Map Layer
         const savedLayer = localStorage.getItem('caWayspotMapLayer') || 'gmap_street';
@@ -1676,6 +1733,8 @@ window.CAWayspotApp = (function () {
         toggleLock,
         toggleHidden,
         setAllHiddenForType,
+        countSpotsOfType,
+        retypeSpots,
         refreshInfoPanel: () => refreshInfoPanel(document.getElementById('info-search-input') ? document.getElementById('info-search-input').value : ''),
         setLivePoiTypeVisible: (type, checked) => {
             const el = document.getElementById('filter-live-' + type);
@@ -1685,6 +1744,7 @@ window.CAWayspotApp = (function () {
         },
         startDrawMode,
         cancelDrawMode,
+        loadFromStorage, // ใช้โดย js/dpu-account.js หลังดึงแผนจากบัญชี
         toggleSelectionItem,
         toggleSelectAllCategory,
         clearSelection,

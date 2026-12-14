@@ -32,6 +32,7 @@ const CA_UI = {
     setTheme(themeName) {
         this.currentTheme = themeName;
         document.body.setAttribute('data-theme', themeName);
+        document.documentElement.setAttribute('data-theme', themeName);
         localStorage.setItem('caWayspotTheme', themeName);
         this.updateThemeUI();
     },
@@ -74,13 +75,9 @@ const CA_UI = {
         
         this.isControlPanelOpen = !this.isControlPanelOpen;
         
-        if (this.isControlPanelOpen) {
-            panel.classList.remove('collapsed');
-            btn.innerText = '🔽';
-        } else {
-            panel.classList.add('collapsed');
-            btn.innerText = '🔼';
-        }
+        // ไอคอน chevron วาดด้วย CSS ตาม .collapsed — ไม่เขียนทับเนื้อหาปุ่ม
+        panel.classList.toggle('collapsed', !this.isControlPanelOpen);
+        if (btn) btn.setAttribute('aria-expanded', String(this.isControlPanelOpen));
     },
 
     validateInput(name, imageUrl) {

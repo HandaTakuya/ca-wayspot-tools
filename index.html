@@ -12,12 +12,22 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Wayspot">
+    <meta name="theme-color" content="#000000">
     <link rel="apple-touch-icon" href="https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png">
     <title>CA Wayspot Tools</title>
 
+    <!-- ธีมก่อน paint (กันจอกระพริบสีตอนโหลด) — ค่าเดียวกับ CA_UI.setTheme -->
+    <script>
+        (function () {
+            var t = localStorage.getItem('caWayspotTheme');
+            if (t !== 'paper') t = 'default';
+            document.documentElement.setAttribute('data-theme', t);
+        })();
+    </script>
+
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600;700&display=swap"
+    <link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700;900&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap"
         rel="stylesheet">
 
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
@@ -34,582 +44,621 @@
     <!-- Firebase Compat Libraries -->
     <script src="https://www.gstatic.com/firebasejs/10.9.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.9.0/firebase-database-compat.js"></script>
+    <!-- Supabase (DPU Account) -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 
-    <link rel="stylesheet" href="style.css?v=4.1.5" />
+    <link rel="stylesheet" href="style.css?v=5.0.1" />
 </head>
 
 <body>
 
+    <!-- ── Icon sprite (stroke icons, ใช้ผ่าน <use href="#i-…">) ── -->
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+        <defs>
+            <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-7-6.1-7-11.5a7 7 0 0 1 14 0C19 14.9 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></symbol>
+            <symbol id="i-pin-plus" viewBox="0 0 24 24"><path d="M12 21s-7-6.1-7-11.5a7 7 0 0 1 14 0C19 14.9 12 21 12 21z"/><path d="M12 6.5v6M9 9.5h6"/></symbol>
+            <symbol id="i-move" viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/></symbol>
+            <symbol id="i-lasso" viewBox="0 0 24 24"><path d="M5 9.5C5 6.5 8.1 4 12 4s7 2.5 7 5.5S15.9 15 12 15c-1.3 0-2.5-.3-3.5-.8"/><path d="M8.5 14.2C6.5 13.2 5 11.5 5 9.5"/><circle cx="7" cy="17" r="2"/><path d="M7 19c0 1.5 1 2 2 2"/></symbol>
+            <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></symbol>
+            <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></symbol>
+            <symbol id="i-cube" viewBox="0 0 24 24"><path d="M12 2.5 20.5 7v10L12 21.5 3.5 17V7z"/><path d="M3.5 7 12 11.5 20.5 7M12 11.5v10"/></symbol>
+            <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8h3l1.5-2.5h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+            <symbol id="i-locate" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></symbol>
+            <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></symbol>
+            <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+            <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+            <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></symbol>
+            <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+            <symbol id="i-map" viewBox="0 0 24 24"><path d="M9 4 3 6.5v13L9 17l6 2.5 6-2.5v-13L15 6.5z"/><path d="M9 4v13M15 6.5v13"/></symbol>
+            <symbol id="i-radar" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M7.8 16.2a6 6 0 0 1 0-8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.9 19.1a10 10 0 0 1 0-14.2M19.1 4.9a10 10 0 0 1 0 14.2"/></symbol>
+            <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+            <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M10.6 5.6A9.6 9.6 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a17 17 0 0 1-2.6 3.4M6.6 6.6C3.9 8.3 2.5 12 2.5 12S6 18.5 12 18.5a9.3 9.3 0 0 0 5.4-1.7M9.9 9.9a3 3 0 0 0 4.2 4.2"/><path d="m3 3 18 18"/></symbol>
+            <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/><path d="M12 14.5v2"/></symbol>
+            <symbol id="i-unlock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 7.7-1.5"/><path d="M12 14.5v2"/></symbol>
+            <symbol id="i-database" viewBox="0 0 24 24"><ellipse cx="12" cy="5.5" rx="7.5" ry="2.5"/><path d="M4.5 5.5v13c0 1.4 3.4 2.5 7.5 2.5s7.5-1.1 7.5-2.5v-13M4.5 12c0 1.4 3.4 2.5 7.5 2.5s7.5-1.1 7.5-2.5"/></symbol>
+            <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.4 3.3-5.5 6.5-5.5s5.9 2.1 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c1.9.7 3.2 2.5 3.5 5.2"/></symbol>
+            <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+            <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></symbol>
+            <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></symbol>
+            <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18.5a4.5 4.5 0 0 1-.6-9 6 6 0 0 1 11.5 1.6A3.8 3.8 0 0 1 17.5 18.5z"/></symbol>
+            <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4.5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1V7"/></symbol>
+            <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/></symbol>
+            <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></symbol>
+            <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c.8-4 4-6.5 8-6.5s7.2 2.5 8 6.5"/></symbol>
+            <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+            <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
+            <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8M4 4v4h4M4 13a8 8 0 0 0 14.3 4.9L20 16M20 20v-4h-4"/></symbol>
+            <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8z"/><path d="M14 3v5h5"/></symbol>
+            <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3M15 8l2 2"/></symbol>
+        </defs>
+    </svg>
+
     <!-- Main Map -->
     <div id="map"></div>
 
-    <div class="fab-container" id="fab-menu-container">
-        <!-- Main Menu Button -->
-        <button class="fab main-fab" id="fab-main-menu" data-tooltip-i18n="tooltipMenu" data-tooltip="เมนู">☰</button>
-        
-        <!-- Sub Buttons (Speed Dial) -->
-        <div class="fab-sub-buttons">
-            <button class="fab" id="fab-add-mode" data-tooltip-i18n="tooltipAddWayspot" data-tooltip="เพิ่ม Wayspot">➕</button>
-            <button class="fab" id="fab-edit-mode" data-tooltip-i18n="tooltipEditPosition" data-tooltip="แก้ไขตำแหน่ง">✏️</button>
-            <button class="fab" id="fab-undo" data-tooltip-i18n="tooltipUndo" data-tooltip="ย้อนกลับ">↩️</button>
-            <button class="fab" id="fab-info-mode" data-tooltip-i18n="tooltipWayspotList" data-tooltip="รายการ Wayspot">📋</button>
-            <button class="fab" id="fab-draw-mode" data-tooltip-i18n="tooltipDrawMode" data-tooltip="วาดเขตเลือก Wayspot">🎯</button>
-
-            <button class="fab" id="fab-3d-sim" data-tooltip-i18n="tooltip3DSim" data-tooltip="จำลอง 3D">🎮</button>
-            <button class="fab" id="btn-capture" data-tooltip-i18n="tooltipCapture" data-tooltip="📸 บันทึกภาพแผนที่">📸</button>
-            <button class="fab" id="fab-settings-mode" data-tooltip-i18n="tooltipSettings" data-tooltip="การตั้งค่า">⚙️</button>
-            <button class="fab" id="btn-locate" data-tooltip-i18n="tooltipMyLocation" data-tooltip="ตำแหน่งของฉัน">📍</button>
-        </div>
-    </div>
-
-    <!-- Main Control Panel -->
-    <div id="control-panel" class="glass-panel collapsed">
-        <div class="panel-header">
-            <h3 data-i18n="addWayspotTitle">➕ เพิ่ม Wayspot</h3>
-            <button class="btn-icon" id="btn-toggle-control">🔼</button>
+    <!-- ── Top-left: แบรนด์ + โปรเจกต์ปัจจุบัน ── -->
+    <div class="shell-top">
+        <div class="topbar glass">
+            <div class="brand" aria-label="CA Wayspot Tools">
+                <span class="brand-mark"><svg class="ic"><use href="#i-pin"/></svg></span>
+                <span class="brand-name">CA Wayspot</span>
+            </div>
+            <span class="topbar-sep"></span>
+            <button class="project-chip" id="ui-project-chip" type="button">
+                <svg class="ic ic-sm"><use href="#i-folder"/></svg>
+                <span class="project-chip-name" id="ui-project-name">—</span>
+                <span class="project-chip-count" id="ui-project-count">0</span>
+            </button>
         </div>
 
-        <div id="control-content" class="flex-column-gap-12">
-            <div class="input-group">
-                <label data-i18n="wayspotTypeLabel">ประเภท Wayspot</label>
-                <select id="spotType">
-                    <option value="pokestop" data-i18n="optPokestop">PokeStop 🔵</option>
-                    <option value="gym" data-i18n="optGym">Gym 🔴</option>
-                    <option value="caspot" data-i18n="optCaPokestop">CA PokeStop 🌸</option>
-                    <option value="cagym" data-i18n="optCaGym">CA Gym 🟣</option>
-                    <option value="clwayspot" data-i18n="optClWayspot">CL Wayspot 🍊</option>
-                    <option value="clgymwayspot" data-i18n="optClGymWayspot">CL Gym Wayspot 🟢</option>
-                    <option value="powerspot" data-i18n="optPowerSpot">Power Spot 🟣</option>
+        <!-- Main Control Panel = แผงหมุดใหม่ (เลือกประเภทก่อนปัก) -->
+        <div id="control-panel" class="glass collapsed">
+            <div class="panel-header">
+                <div class="np-title">
+                    <span class="np-label" data-i18n="uiNewPin">หมุดใหม่</span>
+                    <span class="np-hint" data-i18n="uiNewPinHint">ดับเบิลคลิกบนแผนที่เพื่อปัก</span>
+                </div>
+                <button class="icon-btn icon-btn-sm" id="btn-toggle-control" type="button" aria-label="More"></button>
+            </div>
+
+            <div class="type-chips" id="ui-type-chips" role="radiogroup"></div>
+
+            <div id="control-content">
+                <select id="spotType" class="visually-hidden" tabindex="-1" aria-hidden="true">
+                    <option value="pokestop" data-i18n="optPokestop">PokéStop</option>
+                    <option value="gym" data-i18n="optGym">Gym</option>
+                    <option value="caspot" data-i18n="optCaPokestop">CA PokéStop</option>
+                    <option value="cagym" data-i18n="optCaGym">CA Gym</option>
+                    <option value="powerspot" data-i18n="optPowerSpot">Power Spot</option>
                 </select>
-            </div>
-            <div class="input-group">
-                <label data-i18n="nameLabel">ชื่อ</label>
-                <input type="text" id="spotName" data-i18n-placeholder="namePlaceholder" placeholder="ศาลพระภูมิ...">
-            </div>
-            <div class="input-group">
-                <label data-i18n="imgUrlLabel">URL รูปภาพ (ไม่บังคับ)</label>
-                <input type="text" id="spotImage" placeholder="https://...">
-            </div>
-
-            <div class="input-row">
-                <div class="input-group flex-1">
-                    <label data-i18n="latLabel">ละติจูด (Lat)</label>
-                    <input type="number" id="spotLat" placeholder="13.7649" step="any">
+                <div class="field">
+                    <label for="spotName" data-i18n="nameLabel">ชื่อ</label>
+                    <input type="text" id="spotName" data-i18n-placeholder="namePlaceholder" placeholder="ศาลพระภูมิ...">
                 </div>
-                <div class="input-group" style="flex: 1;">
-                    <label data-i18n="lngLabel">ลองจิจูด (Lng)</label>
-                    <input type="number" id="spotLng" placeholder="100.5383" step="any">
+                <div class="field">
+                    <label for="spotImage" data-i18n="imgUrlLabel">URL รูปภาพ (ไม่บังคับ)</label>
+                    <input type="text" id="spotImage" placeholder="https://...">
                 </div>
-            </div>
-            <div class="input-group">
-                <label data-i18n="radiusLabel">รัศมี (เมตร)</label>
-                <input type="number" id="spotRadius" value="45" min="45" max="80">
-            </div>
-
-            <button class="btn btn-primary" id="btnAddByLatLng" data-i18n="btnAddByCoords">เพิ่มด้วยพิกัด</button>
-            <div class="add-by-map-hint"
-                data-i18n="addByMapHint">
-                หรือคลิกค้าง 1 วินาทีบนแผนที่เพื่อเพิ่มหมุด</div>
-        </div>
-    </div>
-
-    <!-- Info Panel -->
-    <div id="info-panel" class="glass-panel">
-        <div class="panel-header">
-            <h3 data-i18n="allWayspotsTitle">รายการทั้งหมด</h3>
-            <button class="btn-icon" id="btn-close-info">❌</button>
-        </div>
-        <div class="input-group" style="padding: 10px 15px; border-bottom: 1px solid var(--border-color);">
-            <div class="search-wrapper">
-                <span class="search-icon-hint">🔍</span>
-                <input type="text" id="info-search-input" data-i18n-placeholder="searchPlaceholder" 
-                    placeholder="ค้นหาชื่อ..." 
-                    class="search-input-field">
-                <span id="btn-clear-search" class="search-clear-btn" style="display:none;">✕</span>
-            </div>
-        </div>
-        <div id="info-content"></div>
-    </div>
-
-    <!-- Settings Modal -->
-    <div id="settings-modal-overlay" class="modal-overlay">
-        <div class="modal relative-modal" id="settings-modal">
-            <button id="btn-close-settings-top" class="btn-icon modal-close-top">❌</button>
-            <h2 data-i18n="settingsTitle" class="modal-title">การตั้งค่า</h2>
-
-            <!-- Group 1: Map & Themes (Open by default) -->
-            <div class="accordion-item active" id="acc-map">
-                <button class="accordion-header">
-                    <span data-i18n="accMapThemes">🗺️ แผนที่และธีม</span>
-                    <span class="icon">▼</span>
-                </button>
-                <div class="accordion-content">
-                    <div class="accordion-inner">
-                        <div class="input-group margin-b-15">
-                            <label data-i18n="mapLayerLabel">ชั้นข้อมูลแผนที่ (Map Layer)</label>
-                            <select id="mapLayer">
-                                <option value="gmap_street" data-i18n="optGmapStreet">Google Maps (ถนน)</option>
-                                <option value="gmap_sat" data-i18n="optGmapSat">Google Maps (ดาวเทียม)</option>
-                                <option value="osm" data-i18n="optOsm">OpenStreetMap</option>
-                                <option value="cartodb_dark" data-i18n="optCartoDark">Dark Gray (Esri)</option>
-                                <option value="bing" data-i18n="optBing">Bing Maps (Satellite)</option>
-                                <option value="mapbox" data-i18n="optMapbox">Pokemon GO Map</option>
-<option value="gmap_styled" data-i18n="optGmapStyled">Google Maps (Pokemon GO Style)</option>
-                            </select>
-                        </div>
-                        <div class="input-group margin-b-15" id="gmap-api-key-group" style="display:none;">
-                            <label data-i18n="gmapApiKeyLabel">Google Maps API Key</label>
-                            <div style="display:flex; gap:8px;">
-                                <input type="text" id="gmapApiKey" placeholder="AIzaSy..." style="flex:1; padding:8px 10px; border-radius:8px; border:1px solid var(--border-glass); background:var(--bg-glass); font-size:13px; font-family:monospace;">
-                                <button class="btn btn-primary" id="btn-apply-gmap-key" style="width:auto; padding:8px 14px; font-size:13px;" data-i18n="applyLabel">ใช้งาน</button>
-                            </div>
-                        </div>
-                        <div class="input-group margin-b-5">
-                            <label data-i18n="themeLabel">ธีมของ UI</label>
-                            <div class="theme-grid">
-                                <button class="btn btn-secondary theme-btn theme-btn-compact" data-theme="default">
-                                    <span class="theme-btn-icon">🔵</span>
-                                    <span data-i18n="themeDefault" class="theme-btn-text">Theme พื้นฐาน</span>
-                                </button>
-                                <button class="btn btn-secondary theme-btn theme-btn-compact" data-theme="pokemongo">
-                                    <span class="theme-btn-icon">🎯</span>
-                                    <span data-i18n="themePokemon" class="theme-btn-text">Pokemon GO Theme</span>
-                                </button>
-                                <button class="btn btn-secondary theme-btn theme-btn-compact" data-theme="ios26">
-                                    <span class="theme-btn-icon">💎</span>
-                                    <span data-i18n="themeIos26" class="theme-btn-text">ธีม Liquid Glass</span>
-                                </button>
-                                <button class="btn btn-secondary theme-btn theme-btn-compact" data-theme="darktheme">
-                                    <span class="theme-btn-icon">🖤</span>
-                                    <span data-i18n="themeDark" class="theme-btn-text">Dark Theme</span>
-                                </button>
-                            </div>
-                        </div>
-                        <div class="toggle-row">
-                            <span class="toggle-label" data-i18n="darkMode">🌙 โหมดกลางคืน (Dark Mode)</span>
-                            <label class="switch"><input type="checkbox" id="setting-darkmode"><span
-                                    class="slider"></span></label>
-                        </div>
-                        <div class="toggle-row">
-                            <span class="toggle-label" data-i18n="s2Grid">🌐 แสดง S2 Cells (L14, L17)</span>
-                            <label class="switch"><input type="checkbox" id="setting-s2grid"><span
-                                    class="slider"></span></label>
-                        </div>
+                <div class="field-row">
+                    <div class="field">
+                        <label for="spotLat" data-i18n="latLabel">ละติจูด (Lat)</label>
+                        <input type="number" id="spotLat" placeholder="13.7649" step="any">
+                    </div>
+                    <div class="field">
+                        <label for="spotLng" data-i18n="lngLabel">ลองจิจูด (Lng)</label>
+                        <input type="number" id="spotLng" placeholder="100.5383" step="any">
+                    </div>
+                    <div class="field field-narrow">
+                        <label for="spotRadius" data-i18n="uiRadiusShort">รัศมี (ม.)</label>
+                        <input type="number" id="spotRadius" value="45" min="45" max="80">
                     </div>
                 </div>
+                <button class="btn btn-primary" id="btnAddByLatLng" type="button" data-i18n="btnAddByCoords">เพิ่มด้วยพิกัด</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── Top-right: ตำแหน่ง + ตั้งค่า ── -->
+    <div class="shell-actions">
+        <button class="glass round-btn account-btn" id="ui-account-btn" type="button" data-status="signed-out" data-tooltip="DPU Account">
+            <svg class="ic"><use href="#i-user"/></svg>
+        </button>
+        <button class="glass round-btn" id="fab-settings-mode" type="button" data-tooltip-i18n="tooltipSettings" data-tooltip="การตั้งค่า">
+            <svg class="ic"><use href="#i-sliders"/></svg>
+        </button>
+        <button class="glass round-btn" id="btn-locate" type="button" data-tooltip-i18n="tooltipMyLocation" data-tooltip="ตำแหน่งของฉัน">
+            <svg class="ic"><use href="#i-locate"/></svg>
+        </button>
+    </div>
+
+    <!-- สถานะ POI จาก Wayfarer (สะท้อนจาก #live-poi-status) -->
+    <div class="map-status glass" id="ui-map-status" hidden></div>
+
+    <!-- ── Dock: โหมด + เครื่องมือ ── -->
+    <nav class="dock glass" aria-label="Tools">
+        <div class="dock-group dock-modes">
+            <button class="dock-btn" id="fab-add-mode" type="button" data-tooltip-i18n="tooltipAddWayspot" data-tooltip="เพิ่ม Wayspot">
+                <svg class="ic"><use href="#i-pin-plus"/></svg><span data-i18n="uiDockAdd">ปักหมุด</span>
+            </button>
+            <button class="dock-btn" id="fab-edit-mode" type="button" data-tooltip-i18n="tooltipEditPosition" data-tooltip="แก้ไขตำแหน่ง">
+                <svg class="ic"><use href="#i-move"/></svg><span data-i18n="uiDockMove">ย้ายจุด</span>
+            </button>
+            <button class="dock-btn" id="fab-draw-mode" type="button" data-tooltip-i18n="tooltipDrawMode" data-tooltip="วาดเขตเลือก Wayspot">
+                <svg class="ic"><use href="#i-lasso"/></svg><span data-i18n="uiDockSelect">เลือกเขต</span>
+            </button>
+        </div>
+        <span class="dock-sep"></span>
+        <div class="dock-group">
+            <button class="dock-btn" id="fab-undo" type="button" data-tooltip-i18n="tooltipUndo" data-tooltip="ย้อนกลับ">
+                <svg class="ic"><use href="#i-undo"/></svg><span data-i18n="uiDockUndo">ย้อนกลับ</span>
+            </button>
+            <button class="dock-btn" id="fab-info-mode" type="button" data-tooltip-i18n="tooltipWayspotList" data-tooltip="รายการ Wayspot">
+                <svg class="ic"><use href="#i-list"/></svg><span data-i18n="uiDockList">รายการ</span>
+            </button>
+            <button class="dock-btn" id="fab-3d-sim" type="button" data-tooltip-i18n="tooltip3DSim" data-tooltip="จำลอง 3D">
+                <svg class="ic"><use href="#i-cube"/></svg><span>3D</span>
+            </button>
+            <button class="dock-btn" id="btn-capture" type="button" data-tooltip-i18n="tooltipCapture" data-tooltip="บันทึกภาพแผนที่">
+                <svg class="ic"><use href="#i-camera"/></svg><span data-i18n="uiDockCapture">ภาพ</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- Draw Mode: hint banner ระหว่างวาดเขต -->
+    <div id="draw-mode-hint" class="draw-mode-hint glass" style="display:none;">
+        <svg class="ic ic-sm"><use href="#i-lasso"/></svg>
+        <span data-i18n="drawModeHint">คลิกบนแผนที่เพื่อวาดเขต — ดับเบิลคลิกเพื่อจบ</span>
+        <button id="btn-draw-mode-cancel" type="button" data-i18n="btnCancel">ยกเลิก</button>
+    </div>
+
+    <!-- ── Info Panel (รายการทั้งหมด) — side sheet / bottom sheet ── -->
+    <aside id="info-panel" class="glass sheet">
+        <div class="sheet-grabber"></div>
+        <div class="panel-header">
+            <h3 data-i18n="allWayspotsTitle">รายการทั้งหมด</h3>
+            <button class="icon-btn" id="btn-close-info" type="button" aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button>
+        </div>
+        <div class="search-wrapper">
+            <svg class="ic ic-sm search-icon-hint"><use href="#i-search"/></svg>
+            <input type="text" id="info-search-input" data-i18n-placeholder="searchPlaceholder"
+                placeholder="ค้นหาชื่อ..." class="search-input-field">
+            <button type="button" id="btn-clear-search" class="search-clear-btn" style="display:none;" aria-label="Clear"><svg class="ic ic-xs"><use href="#i-x"/></svg></button>
+        </div>
+        <div id="info-content"></div>
+    </aside>
+
+    <!-- ── Settings ── -->
+    <div id="settings-modal-overlay" class="modal-overlay">
+        <div class="modal modal-settings" id="settings-modal">
+            <div class="settings-head">
+                <h2 data-i18n="settingsTitle" class="modal-title">การตั้งค่า</h2>
+                <button id="btn-close-settings-top" class="icon-btn" type="button" aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button>
             </div>
 
-            <!-- Group 1.5: Live POI (PokéStop/Gym/Power Spot จริงจาก Niantic) -->
-            <div class="accordion-item" id="acc-live-poi">
-                <button class="accordion-header">
-                    <span data-i18n="accLivePoi">📡 POI จาก Wayfarer</span>
-                    <span class="icon">▼</span>
-                </button>
-                <div class="accordion-content">
-                    <div class="accordion-inner">
-                        <div class="toggle-row">
-                            <span class="toggle-label">PokéStop <b id="live-poi-count-pokestop">0</b></span>
-                            <label class="switch"><input type="checkbox" id="filter-live-pokestop" checked><span
-                                    class="slider"></span></label>
+            <div class="settings-body">
+                <nav class="settings-nav" id="ui-settings-nav">
+                    <button type="button" data-tab="acc-account"><svg class="ic ic-sm"><use href="#i-user"/></svg><span data-i18n="dpuTab">บัญชี</span></button>
+                    <button type="button" data-tab="acc-map"><svg class="ic ic-sm"><use href="#i-map"/></svg><span data-i18n="accMapThemes">แผนที่</span></button>
+                    <button type="button" data-tab="acc-live-poi"><svg class="ic ic-sm"><use href="#i-radar"/></svg><span data-i18n="accLivePoi">POI จาก Wayfarer</span></button>
+                    <button type="button" data-tab="acc-styles"><svg class="ic ic-sm"><use href="#i-eye"/></svg><span data-i18n="accWayspotStyles">การแสดงผล</span></button>
+                    <button type="button" data-tab="acc-projects"><svg class="ic ic-sm"><use href="#i-folder"/></svg><span data-i18n="accProjects">โปรเจกต์</span></button>
+                    <button type="button" data-tab="acc-data"><svg class="ic ic-sm"><use href="#i-database"/></svg><span data-i18n="accSyncData">ข้อมูล</span></button>
+                    <button type="button" data-tab="acc-collab"><svg class="ic ic-sm"><use href="#i-users"/></svg><span data-i18n="accCollab">ทำงานร่วมกัน</span></button>
+                    <button type="button" data-tab="acc-about"><svg class="ic ic-sm"><use href="#i-gear"/></svg><span data-i18n="accAboutApp">ทั่วไป</span></button>
+                </nav>
+
+                <div class="settings-pages">
+
+                    <!-- บัญชี DPU (js/dpu-account.js เติมเนื้อหา) -->
+                    <section class="accordion-item" id="acc-account">
+                        <div id="ui-account-panel"></div>
+                    </section>
+
+                    <!-- แผนที่ -->
+                    <section class="accordion-item active" id="acc-map">
+                        <div class="group">
+                            <div class="group-title" data-i18n="mapLayerLabel">การแสดงผลแผนที่</div>
+                            <div class="field">
+                                <select id="mapLayer">
+                                    <option value="gmap_street" data-i18n="optGmapStreet">Google Maps (ถนน)</option>
+                                    <option value="gmap_sat" data-i18n="optGmapSat">Google Maps (ดาวเทียม)</option>
+                                    <option value="osm" data-i18n="optOsm">OpenStreetMap</option>
+                                    <option value="cartodb_dark" data-i18n="optCartoDark">Dark Gray (Esri)</option>
+                                    <option value="bing" data-i18n="optBing">Bing Maps (Satellite)</option>
+                                    <option value="mapbox" data-i18n="optMapbox">Pokemon GO Map</option>
+                                    <option value="gmap_styled" data-i18n="optGmapStyled">Google Maps (Pokemon GO Style)</option>
+                                </select>
+                            </div>
+                            <div class="field" id="gmap-api-key-group" style="display:none;">
+                                <label for="gmapApiKey" data-i18n="gmapApiKeyLabel">Google Maps API Key</label>
+                                <div class="inline-form">
+                                    <input type="text" id="gmapApiKey" class="mono" placeholder="AIzaSy...">
+                                    <button class="btn btn-primary btn-fit" id="btn-apply-gmap-key" type="button" data-i18n="applyLabel">ใช้งาน</button>
+                                </div>
+                            </div>
                         </div>
-                        <div class="toggle-row">
-                            <span class="toggle-label">Gym <b id="live-poi-count-gym">0</b></span>
-                            <label class="switch"><input type="checkbox" id="filter-live-gym" checked><span
-                                    class="slider"></span></label>
+                        <div class="group list-group">
+                            <label class="row">
+                                <span class="row-text"><span data-i18n="s2Grid">แสดง S2 Cells (L14, L17)</span><small data-i18n="uiS2Hint">เช็กการเกิดยิมและจุดในเซลล์เดียวกัน</small></span>
+                                <span class="switch"><input type="checkbox" id="setting-s2grid"><span class="slider"></span></span>
+                            </label>
+                            <label class="row">
+                                <span class="row-text"><span data-i18n="darkMode">แผนที่โทนมืด</span><small data-i18n="uiDarkMapHint">กลับสีแผนที่ให้มืด ถนอมสายตา</small></span>
+                                <span class="switch"><input type="checkbox" id="setting-darkmode"><span class="slider"></span></span>
+                            </label>
                         </div>
-                        <div class="toggle-row">
-                            <span class="toggle-label" data-i18n="livePoiPowerSpotLabel">Power Spot <b
-                                    id="live-poi-count-powerspot">0</b> (ต้องใส่ Token)</span>
-                            <label class="switch"><input type="checkbox" id="filter-live-powerspot" disabled><span
-                                    class="slider"></span></label>
+                    </section>
+
+                    <!-- POI จาก Wayfarer -->
+                    <section class="accordion-item" id="acc-live-poi">
+                        <div class="group list-group">
+                            <label class="row">
+                                <span class="row-text"><span><i class="dot" style="--c:#007aff"></i>PokéStop</span></span>
+                                <b class="row-count" id="live-poi-count-pokestop">0</b>
+                                <span class="switch"><input type="checkbox" id="filter-live-pokestop" checked><span class="slider"></span></span>
+                            </label>
+                            <label class="row">
+                                <span class="row-text"><span><i class="dot" style="--c:#ff3b30"></i>Gym</span></span>
+                                <b class="row-count" id="live-poi-count-gym">0</b>
+                                <span class="switch"><input type="checkbox" id="filter-live-gym" checked><span class="slider"></span></span>
+                            </label>
+                            <label class="row">
+                                <span class="row-text"><span><i class="dot" style="--c:#911042"></i><span data-i18n="livePoiPowerSpotLabel">Power Spot</span></span><small data-i18n="uiNeedsToken">ต้องตั้งค่า Campfire Token</small></span>
+                                <b class="row-count" id="live-poi-count-powerspot">0</b>
+                                <span class="switch"><input type="checkbox" id="filter-live-powerspot" disabled><span class="slider"></span></span>
+                            </label>
                         </div>
                         <div id="live-poi-status" class="live-poi-status-line"></div>
                         <div id="live-poi-error" class="live-poi-error-banner" style="display:none;"></div>
 
-                        <div class="section-title margin-t-15 padding-t-15" data-i18n="livePoiTokenSectionTitle">
-                            Campfire Session Token</div>
-
-                        <div class="live-poi-token-card" id="live-poi-token-card">
-                            <div class="live-poi-token-card-row">
-                                <div class="live-poi-token-card-info">
-                                    <span class="live-poi-token-icon">🔑</span>
-                                    <div>
-                                        <div class="live-poi-token-title" data-i18n="livePoiTokenCardTitle">Campfire API Token</div>
-                                        <div id="live-poi-token-status-text" class="live-poi-token-status-text"></div>
+                        <div class="group">
+                            <div class="group-title" data-i18n="livePoiTokenSectionTitle">Campfire Session Token</div>
+                            <div class="live-poi-token-card" id="live-poi-token-card">
+                                <div class="live-poi-token-card-row">
+                                    <div class="live-poi-token-card-info">
+                                        <span class="live-poi-token-icon"><svg class="ic"><use href="#i-key"/></svg></span>
+                                        <div>
+                                            <div class="live-poi-token-title" data-i18n="livePoiTokenCardTitle">Campfire API Token</div>
+                                            <div id="live-poi-token-status-text" class="live-poi-token-status-text"></div>
+                                        </div>
+                                    </div>
+                                    <div class="live-poi-token-card-actions">
+                                        <button class="live-poi-token-clear-link" id="btn-live-poi-token-clear" type="button"
+                                            data-i18n="btnClear" style="display:none;">ล้าง</button>
+                                        <button class="btn btn-secondary btn-fit" id="btn-live-poi-token-toggle" type="button"
+                                            data-i18n="livePoiTokenBtnSet">ตั้งค่า Token</button>
                                     </div>
                                 </div>
-                                <div class="live-poi-token-card-actions">
-                                    <button class="btn btn-secondary live-poi-token-toggle-btn" id="btn-live-poi-token-toggle"
-                                        data-i18n="livePoiTokenBtnSet">ตั้งค่า Token</button>
-                                    <button class="live-poi-token-clear-link" id="btn-live-poi-token-clear"
-                                        data-i18n="btnClear" style="display:none;">ล้าง</button>
-                                </div>
-                            </div>
 
-                            <div id="live-poi-token-form" class="live-poi-token-form" style="display:none;">
-                                <div class="live-poi-howto-box live-poi-howto-green">
-                                    <div class="live-poi-howto-title" data-i18n="livePoiHowToComputer">💻 วิธีง่าย — คอมพิวเตอร์</div>
-                                    <ol class="live-poi-howto-list">
-                                        <li><span data-i18n="livePoiHowToComputerStep1">ลากปุ่มนี้ไปวางบน Bookmark bar:</span>
-                                            <span id="live-poi-bookmarklet-slot" class="live-poi-bookmarklet-slot"></span></li>
-                                        <li data-i18n="livePoiHowToComputerStep2">เปิด campfire.nianticlabs.com แล้ว login ด้วยบัญชีของตัวเอง</li>
-                                        <li data-i18n="livePoiHowToComputerStep3">กดปุ่มที่ลากไว้ใน Bookmark bar</li>
-                                        <li data-i18n="livePoiHowToComputerStep4">กลับมาที่นี่ กดปุ่ม "วางจาก Clipboard" ด้านล่าง</li>
-                                    </ol>
-                                </div>
-
-                                <div class="live-poi-howto-box live-poi-howto-blue">
-                                    <div class="live-poi-howto-title" data-i18n="livePoiHowToMobile">📱 วิธีง่าย — iPhone/iPad (Safari)</div>
-                                    <div class="live-poi-howto-mobile-row">
-                                        <ol class="live-poi-howto-list">
-                                            <li><span data-i18n="livePoiHowToMobileStep1">กดลิงก์นี้ (ครั้งเดียว) เพื่อติดตั้ง Shortcut:</span>
-                                                <a href="https://www.icloud.com/shortcuts/5d79efc812324d25aba2870bdb836085"
-                                                    target="_blank" rel="noopener noreferrer" class="live-poi-shortcut-link"
-                                                    data-i18n="livePoiHowToMobileShortcutLink">เพิ่ม Shortcut "Campfire Token"</a>
-                                                <span data-i18n="livePoiHowToMobileStep1b">(หรือสแกน QR code)</span></li>
-                                            <li data-i18n="livePoiHowToMobileStep2">เปิด campfire.nianticlabs.com ใน Safari แล้ว login ด้วยบัญชีของตัวเอง</li>
-                                            <li data-i18n="livePoiHowToMobileStep3">กด Share → เลือก Shortcut "Campfire Token" (ครั้งแรกต้องกด Allow)</li>
-                                            <li data-i18n="livePoiHowToMobileStep4">กลับมาที่นี่ กดปุ่ม "วางจาก Clipboard" ด้านล่าง</li>
+                                <div id="live-poi-token-form" class="live-poi-token-form" style="display:none;">
+                                    <div class="howto">
+                                        <div class="howto-title" data-i18n="livePoiHowToComputer">วิธีง่าย — คอมพิวเตอร์</div>
+                                        <ol class="howto-list">
+                                            <li><span data-i18n="livePoiHowToComputerStep1">ลากปุ่มนี้ไปวางบน Bookmark bar:</span>
+                                                <span id="live-poi-bookmarklet-slot" class="live-poi-bookmarklet-slot"></span></li>
+                                            <li data-i18n="livePoiHowToComputerStep2">เปิด campfire.nianticlabs.com แล้ว login ด้วยบัญชีของตัวเอง</li>
+                                            <li data-i18n="livePoiHowToComputerStep3">กดปุ่มที่ลากไว้ใน Bookmark bar</li>
+                                            <li data-i18n="livePoiHowToComputerStep4">กลับมาที่นี่ กดปุ่ม "วางจาก Clipboard" ด้านล่าง</li>
                                         </ol>
-                                        <div class="live-poi-qr-box"><canvas id="live-poi-qr-canvas" width="72" height="72"></canvas></div>
+                                    </div>
+
+                                    <div class="howto">
+                                        <div class="howto-title" data-i18n="livePoiHowToMobile">วิธีง่าย — iPhone/iPad (Safari)</div>
+                                        <div class="howto-mobile-row">
+                                            <ol class="howto-list">
+                                                <li><span data-i18n="livePoiHowToMobileStep1">กดลิงก์นี้ (ครั้งเดียว) เพื่อติดตั้ง Shortcut:</span>
+                                                    <a href="https://www.icloud.com/shortcuts/5d79efc812324d25aba2870bdb836085"
+                                                        target="_blank" rel="noopener noreferrer" class="live-poi-shortcut-link"
+                                                        data-i18n="livePoiHowToMobileShortcutLink">เพิ่ม Shortcut "Campfire Token"</a>
+                                                    <span data-i18n="livePoiHowToMobileStep1b">(หรือสแกน QR code)</span></li>
+                                                <li data-i18n="livePoiHowToMobileStep2">เปิด campfire.nianticlabs.com ใน Safari แล้ว login ด้วยบัญชีของตัวเอง</li>
+                                                <li data-i18n="livePoiHowToMobileStep3">กด Share → เลือก Shortcut "Campfire Token" (ครั้งแรกต้องกด Allow)</li>
+                                                <li data-i18n="livePoiHowToMobileStep4">กลับมาที่นี่ กดปุ่ม "วางจาก Clipboard" ด้านล่าง</li>
+                                            </ol>
+                                            <div class="live-poi-qr-box"><canvas id="live-poi-qr-canvas" width="72" height="72"></canvas></div>
+                                        </div>
+                                    </div>
+
+                                    <button type="button" class="btn btn-secondary" id="btn-live-poi-paste">
+                                        <svg class="ic ic-sm"><use href="#i-copy"/></svg><span data-i18n="livePoiPasteClipboard">วางจาก Clipboard</span>
+                                    </button>
+
+                                    <div class="field">
+                                        <label for="live-poi-token-input" data-i18n="livePoiBearerLabel">Bearer Token *</label>
+                                        <textarea id="live-poi-token-input" class="mono" rows="3" data-i18n-placeholder="livePoiTokenPlaceholder"
+                                            placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."></textarea>
+                                    </div>
+                                    <div class="field">
+                                        <label for="live-poi-csrf-input" data-i18n="livePoiCsrfLabel">X-Csrf-Token (ไม่บังคับ)</label>
+                                        <input type="text" id="live-poi-csrf-input" class="mono" placeholder="1DQSaLSuYWPn3ljmCCZrXw==">
+                                    </div>
+
+                                    <div class="note" data-i18n="livePoiHintText">ถ้า 2 วิธีด้านบนใช้ไม่ได้ — เปิด campfire.nianticlabs.com → DevTools → Network → คลิก request ไปที่ niantic-social-api.nianticlabs.com/graphql → ดู Request Headers → Authorization (ตัด "Bearer " ออก)</div>
+                                    <div class="note note-plain" data-i18n="livePoiPrivacyNote">ค่า Campfire API Token จะถูกเก็บในเครื่องนี้เท่านั้น จะไม่ถูกอัปโหลด หรือส่งไปให้บุคคลใดบุคคลหนึ่งเด็ดขาด</div>
+                                    <div id="live-poi-token-form-error" class="live-poi-error-banner" style="display:none;"></div>
+
+                                    <div class="btn-row">
+                                        <button class="btn btn-secondary" id="btn-live-poi-token-cancel" type="button" data-i18n="btnCancel">ยกเลิก</button>
+                                        <button class="btn btn-primary" id="btn-live-poi-token-save" type="button" data-i18n="btnSave">บันทึก Token</button>
                                     </div>
                                 </div>
-
-                                <button type="button" class="live-poi-paste-btn" id="btn-live-poi-paste"
-                                    data-i18n="livePoiPasteClipboard">📋 วางจาก Clipboard</button>
-
-                                <div class="input-group">
-                                    <label data-i18n="livePoiBearerLabel">Bearer Token *</label>
-                                    <textarea id="live-poi-token-input" rows="3" data-i18n-placeholder="livePoiTokenPlaceholder"
-                                        placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."></textarea>
-                                </div>
-                                <div class="input-group">
-                                    <label data-i18n="livePoiCsrfLabel">X-Csrf-Token (ไม่บังคับ)</label>
-                                    <input type="text" id="live-poi-csrf-input" placeholder="1DQSaLSuYWPn3ljmCCZrXw==">
-                                </div>
-
-                                <div class="live-poi-hint-box" data-i18n="livePoiHintText">
-                                    💡 ถ้า 2 วิธีด้านบนใช้ไม่ได้ — เปิด campfire.nianticlabs.com → DevTools → Network → คลิก request ไปที่ niantic-social-api.nianticlabs.com/graphql → ดู Request Headers → Authorization (ตัด "Bearer " ออก)
-                                </div>
-                                <div class="live-poi-privacy-note" data-i18n="livePoiPrivacyNote">
-                                    🔒 ค่า Campfire API Token จะถูกเก็บในเครื่องนี้เท่านั้น จะไม่ถูกอัปโหลด หรือส่งไปให้บุคคลใดบุคคลหนึ่งเด็ดขาด
-                                </div>
-                                <div id="live-poi-token-form-error" class="live-poi-error-banner" style="display:none;"></div>
-
-                                <div class="input-row margin-t-10">
-                                    <button class="btn btn-secondary" id="btn-live-poi-token-cancel" data-i18n="btnCancel">ยกเลิก</button>
-                                    <button class="btn btn-primary" id="btn-live-poi-token-save" data-i18n="btnSave">บันทึก Token</button>
-                                </div>
                             </div>
                         </div>
-                    </div>
-                </div>
-            </div>
+                    </section>
 
-            <!-- Group 2: Wayspot Appearance -->
-            <div class="accordion-item" id="acc-styles">
-                <button class="accordion-header">
-                    <span data-i18n="accWayspotStyles">🎨 การแสดงผลจุด</span>
-                    <span class="icon">▼</span>
-                </button>
-                <div class="accordion-content">
-                    <div class="accordion-inner">
-                        <div class="toggle-row">
-                            <span class="toggle-label">PokeStop</span>
-                            <label class="switch"><input type="checkbox" id="filter-pokestop" checked><span
-                                    class="slider"></span></label>
-                        </div>
-                        <div class="toggle-row">
-                            <span class="toggle-label">Gym</span>
-                            <label class="switch"><input type="checkbox" id="filter-gym" checked><span
-                                    class="slider"></span></label>
-                        </div>
-                        <div class="toggle-row">
-                            <span class="toggle-label">CA PokeStop</span>
-                            <label class="switch"><input type="checkbox" id="filter-caspot" checked><span
-                                    class="slider"></span></label>
-                        </div>
-                        <div class="toggle-row">
-                            <span class="toggle-label">CA Gym</span>
-                            <label class="switch"><input type="checkbox" id="filter-cagym" checked><span
-                                    class="slider"></span></label>
-                        </div>
-                        <div class="toggle-row">
-                            <span class="toggle-label">CL Wayspot</span>
-                            <label class="switch"><input type="checkbox" id="filter-clwayspot" checked><span
-                                    class="slider"></span></label>
-                        </div>
-                        <div class="toggle-row">
-                            <span class="toggle-label">CL Gym Wayspot</span>
-                            <label class="switch"><input type="checkbox" id="filter-clgymwayspot" checked><span
-                                    class="slider"></span></label>
-                        </div>
-                        <div class="toggle-row">
-                            <span class="toggle-label" data-i18n="optPowerSpot">Power Spot</span>
-                            <label class="switch"><input type="checkbox" id="filter-powerspot" checked><span
-                                    class="slider"></span></label>
-                        </div>
-
-                        <div class="section-title margin-t-15 padding-t-15" data-i18n="customColorsTitle">
-                            กำหนดสี Wayspot</div>
-                        <div class="toggle-row">
-                            <span class="toggle-label">PokéStop</span>
-                            <input type="color" id="color-pokestop" class="color-picker-circle">
-                        </div>
-                        <div class="toggle-row">
-                            <span class="toggle-label">Gym</span>
-                            <input type="color" id="color-gym" class="color-picker-circle">
-                        </div>
-                        <div class="toggle-row">
-                            <span class="toggle-label">CA PokéStop</span>
-                            <input type="color" id="color-caspot" class="color-picker-circle">
-                        </div>
-                        <div class="toggle-row">
-                            <span class="toggle-label">CA Gym</span>
-                            <input type="color" id="color-cagym" class="color-picker-circle">
-                        </div>
-                        <div class="toggle-row">
-                            <span class="toggle-label">CL Wayspot</span>
-                            <input type="color" id="color-clwayspot" class="color-picker-circle">
-                        </div>
-                        <div class="toggle-row">
-                            <span class="toggle-label">CL Gym Wayspot</span>
-                            <input type="color" id="color-clgymwayspot" class="color-picker-circle">
-                        </div>
-                        <div class="toggle-row">
-                            <span class="toggle-label" data-i18n="optPowerSpot">Power Spot</span>
-                            <input type="color" id="color-powerspot" class="color-picker-circle">
-                        </div>
-                        <button class="btn btn-secondary" id="btn-reset-colors"
-                            data-i18n="btnResetColors">คืนค่าดั่งเดิม</button>
-
-                        <div class="input-row-align-center">
-                            <span class="toggle-label flex-1" data-i18n="iconSizeLabel">ปรับขนาดรูป Wayspot</span>
-                            <input type="number" id="setting-icon-size" value="36" min="20" max="40" class="icon-size-input">
-                        </div>
-                        <div class="toggle-row">
-                            <span class="toggle-label" data-i18n="showRadiusLabel">แสดงวงรัศมีของ Wayspot</span>
-                            <label class="switch"><input type="checkbox" id="setting-show-radius" checked><span
-                                    class="slider"></span></label>
-                        </div>
-                        <div class="toggle-row">
-                            <span class="toggle-label" data-i18n="showExclusionZoneLabel">🚫 แสดงพื้นที่ทับซ้อน (45ม.)</span>
-                            <label class="switch"><input type="checkbox" id="setting-show-exclusion"><span
-                                    class="slider"></span></label>
-                        </div>
-
-                        <div class="section-title margin-t-15 padding-t-15" data-i18n="forceRadiusTitle">
-                            บังคับเปลี่ยนรัศมี Wayspot</div>
-                        <div class="row-gap-5">
-                            <input type="number" id="globalRadiusInput" data-i18n-placeholder="radiusPlaceholder"
-                                placeholder="ระบุระยะ (เช่น 20 หรือ 45)" min="1" max="500"
-                                class="flex-1-h-38">
-                            <button class="btn btn-secondary btn-compact-h-38" id="btn-force-radius" data-i18n="forceRadiusBtn">เปลี่ยนระยะรัศมีทั้งหมด</button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-
-
-            <!-- Group 4: Data & Cloud -->
-            <div class="accordion-item" id="acc-data">
-                <button class="accordion-header">
-                    <span data-i18n="accSyncData">☁️ การจัดการข้อมูล Wayspot</span>
-                    <span class="icon">▼</span>
-                </button>
-                <div class="accordion-content">
-                    <div class="accordion-inner">
-                        <div class="flex-column-gap-10">
-                            <!-- New Integration Section -->
-                            <div class="section-title margin-t-15 padding-t-15" style="margin-top: 0; padding-top: 0;" data-i18n="importWayfarerTitle">นำเข้าข้อมูล Wayspot จากเว็บ Niantic Wayfarer</div>
-                            <button class="btn btn-primary" onclick="window.open('https://raw.githubusercontent.com/HandaTakuya/ca-wayspot-tools/refs/heads/main/ca-wayspot-exporter.user.js', '_blank')" style="margin-bottom: 5px;" data-i18n="btnDownloadScript">ดาวน์โหลด Script</button>
-                            <button class="btn btn-secondary" onclick="const p=document.getElementById('install-instructions'); p.style.display=p.style.display==='none'?'block':'none';" data-i18n="btnInstallInstructions">วิธีติดตั้ง</button>
-                            <div id="install-instructions" style="display: none; font-size: 13px; color: var(--text-secondary); background: rgba(0,0,0,0.05); padding: 10px; border-radius: 8px; margin-bottom: 10px; line-height: 1.5;" data-i18n="installInstructionsList">
-                                1. กดปุ่ม "ดาวน์โหลด Script"<br>
-                                2. ติดตั้ง Script ผ่านทาง tampermonkey หรือ Userscripts<br>
-                                3. ล็อกอินเข้าเว็บ Niantic Wayfarer และไปที่หน้า Mapview<br>
-                                4. กดปุ่ม Export CA ระบบจะดาวน์โหลดไฟล์ที่ชื่อ CA_Wayfarer_500m_XXXX.json<br>
-                                5. นำไฟล์ CA_Wayfarer_500m_XXXX.json ผ่านช่องทาง "Import JSON"
+                    <!-- การแสดงผลจุด -->
+                    <section class="accordion-item" id="acc-styles">
+                        <div class="group">
+                            <div class="group-title" data-i18n="uiTypesTitle">ประเภทที่แสดงบนแผนที่ และสี</div>
+                            <div class="list-group type-list">
+                                <div class="row"><input type="color" id="color-pokestop" class="color-dot"><span class="row-text">PokéStop</span><span class="switch"><input type="checkbox" id="filter-pokestop" checked><span class="slider"></span></span></div>
+                                <div class="row"><input type="color" id="color-gym" class="color-dot"><span class="row-text">Gym</span><span class="switch"><input type="checkbox" id="filter-gym" checked><span class="slider"></span></span></div>
+                                <div class="row"><input type="color" id="color-caspot" class="color-dot"><span class="row-text">CA PokéStop</span><span class="switch"><input type="checkbox" id="filter-caspot" checked><span class="slider"></span></span></div>
+                                <div class="row"><input type="color" id="color-cagym" class="color-dot"><span class="row-text">CA Gym</span><span class="switch"><input type="checkbox" id="filter-cagym" checked><span class="slider"></span></span></div>
+                                <div class="row"><input type="color" id="color-powerspot" class="color-dot"><span class="row-text" data-i18n="optPowerSpot">Power Spot</span><span class="switch"><input type="checkbox" id="filter-powerspot" checked><span class="slider"></span></span></div>
+                                <div id="ui-custom-type-rows" class="custom-type-rows"></div>
+                                <button class="row row-add" id="btn-add-custom-type" type="button">
+                                    <span class="row-add-icon"><svg class="ic ic-sm"><use href="#i-plus"/></svg></span>
+                                    <span class="row-text"><span data-i18n="ctAdd">เพิ่ม POI กำหนดเอง</span><small data-i18n="ctAddHint">ตั้งชื่อ อัปโหลดรูป และเลือกสีเอง</small></span>
+                                </button>
                             </div>
-                            <hr style="margin: 5px 0; border: none; border-top: 1px solid var(--border-glass);">
+                            <button class="link-btn" id="btn-reset-colors" type="button" data-i18n="btnResetColors">คืนค่าสีดั้งเดิม</button>
+                        </div>
 
-                            <div class="input-row">
-                                <button class="btn btn-secondary" id="btn-json-export" data-i18n="exportJSON">📤 Export JSON</button>
-                                <button class="btn btn-secondary" id="btn-json-import" data-i18n="importJSON">📥 Import JSON</button>
+                        <div class="group list-group">
+                            <label class="row">
+                                <span class="row-text" data-i18n="showRadiusLabel">แสดงวงรัศมีของ Wayspot</span>
+                                <span class="switch"><input type="checkbox" id="setting-show-radius" checked><span class="slider"></span></span>
+                            </label>
+                            <label class="row">
+                                <span class="row-text"><span data-i18n="showExclusionZoneLabel">แสดงพื้นที่ทับซ้อน (45 ม.)</span><small data-i18n="uiExclusionHint">ระยะห้ามซ้อนตามกฎความหนาแน่นของ Wayspot</small></span>
+                                <span class="switch"><input type="checkbox" id="setting-show-exclusion"><span class="slider"></span></span>
+                            </label>
+                            <div class="row">
+                                <span class="row-text" data-i18n="iconSizeLabel">ขนาดหมุด (px)</span>
+                                <input type="number" id="setting-icon-size" value="36" min="20" max="40" class="num-input">
+                            </div>
+                        </div>
+
+                        <div class="group">
+                            <div class="group-title" data-i18n="forceRadiusTitle">บังคับเปลี่ยนรัศมี Wayspot</div>
+                            <div class="inline-form">
+                                <input type="number" id="globalRadiusInput" data-i18n-placeholder="radiusPlaceholder"
+                                    placeholder="ระบุระยะ (เช่น 20 หรือ 45)" min="1" max="500">
+                                <button class="btn btn-secondary btn-fit" id="btn-force-radius" type="button" data-i18n="forceRadiusBtn">เปลี่ยนทั้งหมด</button>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- โปรเจกต์ -->
+                    <section class="accordion-item" id="acc-projects">
+                        <div class="group">
+                            <div class="group-title" data-i18n="uiProjectsHint">แยกแผนแต่ละพื้นที่ / แต่ละ Campsite เป็นโปรเจกต์</div>
+                            <div id="project-list-container" class="project-list-container"></div>
+                            <button class="btn btn-secondary" id="btn-new-project" type="button">
+                                <svg class="ic ic-sm"><use href="#i-plus"/></svg><span data-i18n="btnNewProject">สร้างโปรเจกต์ใหม่</span>
+                            </button>
+                        </div>
+                    </section>
+
+                    <!-- ข้อมูล -->
+                    <section class="accordion-item" id="acc-data">
+                        <div class="group">
+                            <div class="group-title" data-i18n="uiFilesTitle">ไฟล์</div>
+                            <div class="tile-grid">
+                                <button class="tile" id="btn-json-import" type="button"><svg class="ic"><use href="#i-download"/></svg><span data-i18n="importJSON">นำเข้า JSON</span></button>
+                                <button class="tile" id="btn-json-export" type="button"><svg class="ic"><use href="#i-upload"/></svg><span data-i18n="exportJSON">ส่งออก JSON</span></button>
+                                <button class="tile" id="btn-local-import" type="button"><svg class="ic"><use href="#i-download"/></svg><span data-i18n="importKML">นำเข้า KML</span></button>
+                                <button class="tile" id="btn-local-export" type="button"><svg class="ic"><use href="#i-upload"/></svg><span data-i18n="exportKML">ส่งออก KML</span></button>
                             </div>
                             <input type="file" id="importJSONInput" accept=".json" class="hidden-input">
-                            <div class="input-row">
-                                <button class="btn btn-secondary" id="btn-local-export" data-i18n="exportKML">📤 Export KML</button>
-                                <button class="btn btn-secondary" id="btn-local-import" data-i18n="importKML">📥 Import KML</button>
-                            </div>
                             <input type="file" id="importKMLInput" accept=".kml" class="hidden-input">
-                            <button class="btn btn-secondary" id="btn-sync-export" data-i18n="saveToDrive">☁️ อัปโหลดไปยัง Google Drive</button>
-                            <button class="btn btn-sync-import" id="btn-sync-import" data-i18n="loadFromDrive">☁️ ดาวน์โหลดจาก Google Drive</button>
-                            <button class="btn btn-danger" id="btn-local-clear" data-i18n="clearAll">🗑️ ล้างข้อมูล Wayspot ทั้งหมด</button>
+                            <p class="note note-plain" data-i18n="uiDropHint">ลากไฟล์ .json / .kml มาวางบนแผนที่เพื่อนำเข้าได้เลย</p>
                         </div>
-                    </div>
-                </div>
-            </div>
 
-            <!-- Group 4.5: Projects Management -->
-            <div class="accordion-item" id="acc-projects">
-                <button class="accordion-header">
-                    <span data-i18n="accProjects">📂 จัดการโปรเจค</span>
-                    <span class="icon">▼</span>
-                </button>
-                <div class="accordion-content">
-                    <div class="accordion-inner">
-                        <div id="project-list-container" class="project-list-container">
-                            <!-- Project items will be listed here -->
-                        </div>
-                        <button class="btn btn-primary margin-t-15" id="btn-new-project" data-i18n="btnNewProject">➕ สร้างโครงการใหม่</button>
-                    </div>
-                </div>
-            </div>
-            <!-- Group 4.6: Live Collaboration -->
-            <div class="accordion-item" id="acc-collab">
-                <button class="accordion-header">
-                    <span data-i18n="accCollab">🤝 แชร์หน้าจอ</span>
-                    <span class="icon">▼</span>
-                </button>
-                <div class="accordion-content">
-                    <div class="accordion-inner">
-                        <div class="flex-column-gap-10">
-                            <button class="btn btn-primary" id="btn-collab-host" data-i18n="collabHostBtn">สร้างห้อง</button>
-                            <div class="input-row">
-                                <input type="text" id="collab-join-id" data-i18n-placeholder="collabIdPlaceholder" placeholder="ใส่รหัสห้อง..." style="flex: 1;">
-                                <button class="btn btn-secondary" id="btn-collab-join" data-i18n="collabJoinBtn" style="width: auto;">เข้าร่วม</button>
+                        <div class="group">
+                            <div class="group-title">Google Drive</div>
+                            <div class="btn-row">
+                                <button class="btn btn-secondary" id="btn-sync-export" type="button"><svg class="ic ic-sm"><use href="#i-cloud"/></svg><span data-i18n="saveToDrive">อัปโหลด</span></button>
+                                <button class="btn btn-secondary" id="btn-sync-import" type="button"><svg class="ic ic-sm"><use href="#i-download"/></svg><span data-i18n="loadFromDrive">ดาวน์โหลด</span></button>
                             </div>
-                            <div style="text-align: center; margin-top: 15px; font-size: 14px; color: var(--text-secondary);">
+                        </div>
+
+                        <div class="group">
+                            <div class="group-title" data-i18n="importWayfarerTitle">นำเข้าข้อมูล Wayspot จากเว็บ Niantic Wayfarer</div>
+                            <div class="btn-row">
+                                <a class="btn btn-secondary" href="https://raw.githubusercontent.com/HandaTakuya/ca-wayspot-tools/refs/heads/main/ca-wayspot-exporter.user.js" target="_blank" rel="noopener noreferrer"><svg class="ic ic-sm"><use href="#i-file"/></svg><span data-i18n="btnDownloadScript">ดาวน์โหลด Script</span></a>
+                                <button class="btn btn-secondary" id="ui-toggle-install" type="button" data-i18n="btnInstallInstructions">วิธีติดตั้ง</button>
+                            </div>
+                            <div id="install-instructions" class="note" style="display:none;" data-i18n="installInstructionsList"></div>
+                        </div>
+
+                        <div class="group">
+                            <button class="btn btn-danger-soft" id="btn-local-clear" type="button"><svg class="ic ic-sm"><use href="#i-trash"/></svg><span data-i18n="clearAll">ล้างข้อมูล Wayspot ทั้งหมด</span></button>
+                        </div>
+                    </section>
+
+                    <!-- ทำงานร่วมกัน -->
+                    <section class="accordion-item" id="acc-collab">
+                        <div class="group">
+                            <div class="group-title" data-i18n="uiCollabHint">สร้างห้องแล้วส่งรหัสให้ทีม ปักหมุดพร้อมกันได้แบบเรียลไทม์</div>
+                            <div class="collab-status">
+                                <span class="collab-dot"></span>
                                 <span data-i18n="collabStatusPrefix">สถานะ: </span>
                                 <b id="collab-status-state" data-i18n="collabDisconnected">ไม่ได้เชื่อมต่อ</b>
-                                <button id="btn-collab-copy" class="btn-icon" style="display:none; font-size: 14px; padding: 2px 5px; margin-left: 5px; background: none; border: none; cursor: pointer; border-radius: 5px; outline: none; box-shadow: none;" data-tooltip-i18n="tooltipCopy" data-tooltip="คัดลอก">📋</button>
+                                <button id="btn-collab-copy" class="icon-btn icon-btn-sm" type="button" style="display:none;" data-tooltip-i18n="tooltipCopy" data-tooltip="คัดลอก" aria-label="Copy"><svg class="ic ic-sm"><use href="#i-copy"/></svg></button>
                             </div>
-                            <button class="btn btn-secondary" id="btn-collab-sync" data-i18n="collabSyncBtn" style="display:none; margin-top: 10px;">ดึงข้อมูลล่าสุด</button>
-                            <button class="btn btn-danger" id="btn-collab-disconnect" data-i18n="collabDisconnectBtn" style="display:none; margin-top: 10px;">ยกเลิกการเชื่อมต่อ</button>
+                            <button class="btn btn-primary" id="btn-collab-host" type="button" data-i18n="collabHostBtn">สร้างห้อง</button>
+                            <div class="inline-form">
+                                <input type="text" id="collab-join-id" data-i18n-placeholder="collabIdPlaceholder" placeholder="ใส่รหัสห้อง...">
+                                <button class="btn btn-secondary btn-fit" id="btn-collab-join" type="button" data-i18n="collabJoinBtn">เข้าร่วม</button>
+                            </div>
+                            <button class="btn btn-secondary" id="btn-collab-sync" type="button" data-i18n="collabSyncBtn" style="display:none;">ดึงข้อมูลล่าสุด</button>
+                            <button class="btn btn-danger-soft" id="btn-collab-disconnect" type="button" data-i18n="collabDisconnectBtn" style="display:none;">ยกเลิกการเชื่อมต่อ</button>
                         </div>
-                    </div>
+                    </section>
+
+                    <!-- ทั่วไป -->
+                    <section class="accordion-item" id="acc-about">
+                        <div class="group">
+                            <div class="group-title" data-i18n="themeLabel">ธีม</div>
+                            <div class="segmented theme-grid">
+                                <button class="theme-btn" type="button" data-theme="default" data-i18n="themeDefault">มืด</button>
+                                <button class="theme-btn" type="button" data-theme="paper" data-i18n="themePaper">กระดาษ</button>
+                            </div>
+                        </div>
+                        <div class="group">
+                            <div class="group-title" data-i18n="langTitle">ภาษา (Language)</div>
+                            <div class="field">
+                                <select id="setting-language">
+                                    <option value="th">ภาษาไทย</option>
+                                    <option value="en">English</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="group list-group">
+                            <button class="row row-link" id="btn-open-tutorial" type="button">
+                                <svg class="ic ic-sm"><use href="#i-book"/></svg>
+                                <span class="row-text" data-i18n="menuTutorial">การใช้งานเบื้องต้น</span>
+                                <svg class="ic ic-sm row-chevron"><use href="#i-chevron"/></svg>
+                            </button>
+                        </div>
+                        <div class="app-info-footer">
+                            <button class="version-btn" id="btn-app-version" type="button" title="ดูบันทึกการอัปเดต">
+                                CA Wayspot Tools <span data-app-version>v5.0.1</span>
+                                <svg class="ic ic-sm"><use href="#i-chevron"/></svg>
+                            </button><br>
+                            <span data-i18n="credits">จัดทำโดย CA: Community Ambassador Thailand</span>
+                        </div>
+                    </section>
                 </div>
             </div>
 
-            <!-- Group 5: App Info -->
-            <div class="accordion-item" id="acc-about">
-                <button class="accordion-header">
-                    <span data-i18n="accAboutApp">🌐 เลือกภาษา</span>
-                    <span class="icon">▼</span>
-                </button>
-                <div class="accordion-content">
-                    <div class="accordion-inner">
-                        <div class="input-group margin-b-20">
-                            <label data-i18n="langTitle">ภาษา (Language)</label>
-                            <select id="setting-language">
-                                <option value="th">ภาษาไทย (Thai)</option>
-                                <option value="en">English</option>
-                            </select>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <div class="toggle-row tutorial-trigger" id="btn-open-tutorial">
-                <span class="toggle-label text-accent-blue" data-i18n="menuTutorial">📘
-                    การใช้งานเบื้องต้น</span>
-                <span class="icon no-transform">➔</span>
-            </div>
-
-            <div class="app-info-footer">
-                CA Wayspot Tools v4.1.5<br>
-                <span data-i18n="credits">จัดทำโดย CA: Community Ambassador Thailand</span>
-            </div>
-
-            <div class="modal-buttons" style="margin-top: 20px;">
-                <button class="btn btn-primary" id="btn-close-settings-done" data-i18n="btnDone">เสร็จสิ้น</button>
+            <div class="settings-foot">
+                <button class="btn btn-primary" id="btn-close-settings-done" type="button" data-i18n="btnDone">เสร็จสิ้น</button>
             </div>
         </div>
-    </div>
-
-    <!-- Draw Mode: hint banner ระหว่างวาดเขต -->
-    <div id="draw-mode-hint" class="draw-mode-hint" style="display:none;">
-        <span data-i18n="drawModeHint">คลิกบนแผนที่เพื่อวาดเขต — ดับเบิ้ลคลิกเพื่อจบ</span>
-        <button id="btn-draw-mode-cancel" data-i18n="btnCancel">ยกเลิก</button>
     </div>
 
     <!-- Draw Selection Modal: สถานะ + จัดการ Wayspot ที่เลือกจากการวาดเขต -->
     <div id="draw-selection-modal-overlay" class="modal-overlay">
         <div class="modal" id="draw-selection-modal">
-            <button id="btn-close-draw-selection" class="btn-icon modal-close-top">❌</button>
-            <h3 data-i18n="drawSelectionTitle">พื้นที่ที่เลือก</h3>
+            <div class="modal-head">
+                <h3 data-i18n="drawSelectionTitle">พื้นที่ที่เลือก</h3>
+                <button id="btn-close-draw-selection" class="icon-btn" type="button" aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button>
+            </div>
             <div class="draw-selection-count" id="draw-selection-count-text"></div>
             <div id="draw-selection-content"></div>
-            <div class="modal-buttons-gap-12 margin-t-20">
-                <button class="btn btn-secondary" id="btn-draw-selection-clear" data-i18n="btnClearSelection">ยกเลิกการเลือก</button>
-                <button class="btn btn-danger" id="btn-draw-selection-delete" data-i18n="btnDeleteSelected">ลบที่เลือก</button>
+            <div class="btn-row">
+                <button class="btn btn-secondary" id="btn-draw-selection-export-json" type="button" data-i18n="btnExportSelectedJson">Export JSON</button>
+                <button class="btn btn-secondary" id="btn-draw-selection-export-kml" type="button" data-i18n="btnExportSelectedKml">Export KML</button>
             </div>
-            <div class="modal-buttons-gap-12 margin-t-10">
-                <button class="btn btn-secondary" id="btn-draw-selection-export-json" data-i18n="btnExportSelectedJson">📄 Export JSON</button>
-                <button class="btn btn-secondary" id="btn-draw-selection-export-kml" data-i18n="btnExportSelectedKml">📤 Export KML</button>
+            <div class="btn-row">
+                <button class="btn btn-secondary" id="btn-draw-selection-clear" type="button" data-i18n="btnClearSelection">ยกเลิกการเลือก</button>
+                <button class="btn btn-danger-soft" id="btn-draw-selection-delete" type="button" data-i18n="btnDeleteSelected">ลบที่เลือก</button>
             </div>
+        </div>
+    </div>
+
+    <!-- มีอะไรใหม่ / บันทึกการอัปเดต (js/changelog.js) -->
+    <div id="changelog-modal-overlay" class="modal-overlay">
+        <div class="modal modal-narrow" id="changelog-modal" role="dialog" aria-labelledby="cl-title">
+            <div class="modal-head">
+                <h3 id="cl-title">มีอะไรใหม่</h3>
+            </div>
+            <div class="cl-body" id="cl-body"></div>
+            <div class="btn-row cl-actions">
+                <button class="btn btn-secondary" id="cl-secondary" type="button">ดูบันทึกการอัปเดตทั้งหมด</button>
+                <button class="btn btn-primary" id="cl-primary" type="button">เริ่มใช้งาน</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- POI กำหนดเอง (js/custom-types.js) -->
+    <div id="custom-type-modal-overlay" class="modal-overlay">
+        <div class="modal modal-narrow" id="custom-type-modal">
+            <div class="modal-head">
+                <h3 id="ct-title">POI กำหนดเอง</h3>
+            </div>
+            <div class="ct-image-row">
+                <label class="ct-preview" id="ct-preview" for="ct-file"></label>
+                <div class="ct-image-side">
+                    <div class="ct-image-btns">
+                        <label class="btn btn-secondary btn-fit" for="ct-file"><svg class="ic ic-sm"><use href="#i-upload"/></svg><span id="ct-upload-label">อัปโหลดรูป</span></label>
+                        <button class="btn btn-secondary btn-fit" id="ct-remove-img" type="button" hidden><span data-i18n="ctRemoveImage">ลบรูป</span></button>
+                    </div>
+                    <small class="ct-hint" data-i18n="ctImageHint">ระบบครอบตัดเป็นสี่เหลี่ยมจัตุรัสและย่อให้อัตโนมัติ</small>
+                    <input type="file" id="ct-file" accept="image/*" hidden>
+                </div>
+            </div>
+            <div class="form-stack">
+                <div class="field">
+                    <label for="ct-name" data-i18n="ctName">ชื่อ</label>
+                    <input type="text" id="ct-name" maxlength="40" autocomplete="off" data-i18n-placeholder="ctNamePlaceholder" placeholder="เช่น จุดเช็กอินกิจกรรม">
+                </div>
+                <div class="field">
+                    <label data-i18n="ctColor">สี</label>
+                    <div class="ct-swatches" id="ct-swatches"></div>
+                </div>
+                <p class="ct-error" id="ct-error" role="alert"></p>
+            </div>
+            <div class="btn-row">
+                <button class="btn btn-secondary" id="ct-cancel" type="button" data-i18n="btnCancel">ยกเลิก</button>
+                <button class="btn btn-primary" id="ct-save" type="button" data-i18n="btnSave">บันทึก</button>
+            </div>
+            <button class="btn btn-danger-soft ct-delete" id="ct-delete" type="button" hidden>ลบประเภทนี้</button>
         </div>
     </div>
 
     <!-- Edit Modal -->
     <div id="edit-modal-overlay" class="modal-overlay">
         <div class="modal" id="edit-modal">
-            <h3 data-i18n="editTitle">แก้ไขข้อมูล</h3>
-            <div class="flex-column-gap-12">
-                <div class="input-group">
-                    <label data-i18n="editTypeLabel">ประเภท</label>
+            <div class="modal-head">
+                <h3 data-i18n="editTitle">แก้ไขข้อมูล</h3>
+            </div>
+            <div class="form-stack">
+                <div class="field">
+                    <label for="editType" data-i18n="editTypeLabel">ประเภท</label>
                     <select id="editType">
-                        <option value="pokestop">PokeStop</option>
+                        <option value="pokestop">PokéStop</option>
                         <option value="gym">Gym</option>
-                        <option value="caspot">CA PokeStop</option>
+                        <option value="caspot">CA PokéStop</option>
                         <option value="cagym">CA Gym</option>
-                        <option value="clwayspot">CL Wayspot</option>
-                        <option value="clgymwayspot">CL Gym Wayspot</option>
                         <option value="powerspot" data-i18n="optPowerSpot">Power Spot</option>
                     </select>
                 </div>
-                <div class="input-group"><label data-i18n="nameLabel">ชื่อ</label><input type="text" id="editName">
+                <div class="field"><label for="editName" data-i18n="nameLabel">ชื่อ</label><input type="text" id="editName"></div>
+                <div class="field"><label for="editImage" data-i18n="imgUrlLabel">URL รูปภาพ</label><input type="text" id="editImage"></div>
+                <div class="field-row">
+                    <div class="field"><label for="editLat" data-i18n="latLabel">Lat</label><input type="number" id="editLat" step="any"></div>
+                    <div class="field"><label for="editLng" data-i18n="lngLabel">Lng</label><input type="number" id="editLng" step="any"></div>
+                    <div class="field field-narrow"><label for="editRadius" data-i18n="uiRadiusShort">รัศมี (ม.)</label><input type="number" id="editRadius" min="45" max="80"></div>
                 </div>
-                <div class="input-group"><label data-i18n="imgUrlLabel">URL รูปภาพ</label><input type="text"
-                        id="editImage"></div>
-                <div class="input-row">
-                    <div class="input-group flex-1"><label data-i18n="latLabel">Lat</label><input type="number"
-                            id="editLat" step="any"></div>
-                    <div class="input-group flex-1"><label data-i18n="lngLabel">Lng</label><input type="number"
-                            id="editLng" step="any"></div>
-                </div>
-                <div class="input-group"><label data-i18n="radiusLabel">รัศมี (ม.)</label><input type="number"
-                        id="editRadius" min="45" max="80"></div>
             </div>
-            <div class="modal-buttons">
-                <button class="btn btn-secondary" id="btn-close-edit" data-i18n="btnCancel">ยกเลิก</button>
-                <button class="btn btn-primary" id="btn-save-edit" data-i18n="btnSave">บันทึก</button>
+            <div class="btn-row">
+                <button class="btn btn-secondary" id="btn-close-edit" type="button" data-i18n="btnCancel">ยกเลิก</button>
+                <button class="btn btn-primary" id="btn-save-edit" type="button" data-i18n="btnSave">บันทึก</button>
             </div>
         </div>
     </div>
 
     <!-- Welcome Modal -->
     <div id="welcome-modal-overlay" class="modal-overlay">
-        <div class="modal" id="welcome-modal">
-            <h2 class="welcome-title" data-i18n="welcomeTitle">สวัสดีครับ 👋</h2>
-            <div class="welcome-text-container" data-i18n="welcomeText">
-                <b>CA Wayspot Tools</b> โฉมใหม่!<br><br>จำลอง กะระยะ และวางแผนการตั้ง CA Wayspot ได้ง่ายขึ้น
-                รองรับการวาด S2 Cells และไฟล์ KML จาก Google My Maps<br><br>
-                ลองคลิกบนแผนที่เพื่อปักหมุดแรกได้เลยครับ
-            </div>
-            <button class="btn btn-primary" id="btn-start-welcome" data-i18n="btnStart">เริ่มต้นใช้งาน</button>
+        <div class="modal modal-narrow modal-center" id="welcome-modal">
+            <span class="welcome-mark"><svg class="ic"><use href="#i-pin"/></svg></span>
+            <h2 class="welcome-title" data-i18n="welcomeTitle">สวัสดีครับ</h2>
+            <div class="welcome-text-container" data-i18n="welcomeText"></div>
+            <button class="btn btn-primary" id="btn-start-welcome" type="button" data-i18n="btnStart">เริ่มต้นใช้งาน</button>
         </div>
     </div>
 
     <div id="tutorial-modal-overlay" class="modal-overlay">
         <div class="modal">
-            <h2 id="tutorial-header-title" data-i18n="tutorialTitle">การใช้งานเบื้องต้น</h2>
+            <div class="modal-head">
+                <h3 id="tutorial-header-title" data-i18n="tutorialTitle">การใช้งานเบื้องต้น</h3>
+            </div>
             <div id="tutorial-slides-container" class="tutorial-content-container">
-                <div id="tutorial-slide-content">
-                    <!-- Dynamic Content -->
-                </div>
+                <div id="tutorial-slide-content"></div>
             </div>
             <div class="tutorial-dots-container" id="tutorial-indicators">
                 <span class="dot active"></span>
@@ -620,9 +669,9 @@
                 <span class="dot"></span>
                 <span class="dot"></span>
             </div>
-            <div class="modal-buttons modal-buttons-gap-12">
-                <button class="btn btn-secondary" id="btn-tutorial-back" data-i18n="btnBack">ย้อนกลับ</button>
-                <button class="btn btn-primary" id="btn-tutorial-next" data-i18n="btnNext">ถัดไป</button>
+            <div class="btn-row">
+                <button class="btn btn-secondary" id="btn-tutorial-back" type="button" data-i18n="btnBack">ย้อนกลับ</button>
+                <button class="btn btn-primary" id="btn-tutorial-next" type="button" data-i18n="btnNext">ถัดไป</button>
             </div>
         </div>
     </div>
@@ -630,13 +679,13 @@
     <!-- Backup Choice Modal -->
     <div id="backup-modal-overlay" class="modal-overlay">
         <div class="modal modal-narrow" id="backup-modal">
-            <h3 data-i18n="backupOptionsTitle">เลือกการสำรองข้อมูล</h3>
-            <div class="flex-column-gap-12 margin-t-15">
-                <button class="btn btn-secondary" id="btn-backup-active" data-i18n="backupActiveOnly">สำรองเฉพาะโปรเจกต์ปัจจุบัน</button>
-                <button class="btn btn-primary" id="btn-backup-all" data-i18n="backupAllProjects">สำรองทุกโปรเจกต์</button>
+            <div class="modal-head">
+                <h3 data-i18n="backupOptionsTitle">เลือกการสำรองข้อมูล</h3>
+                <button class="icon-btn" id="btn-close-backup" type="button" aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button>
             </div>
-            <div class="modal-buttons" style="margin-top: 20px;">
-                <button class="btn btn-danger" id="btn-close-backup" data-i18n="btnCancel">ยกเลิก</button>
+            <div class="form-stack">
+                <button class="btn btn-primary" id="btn-backup-all" type="button" data-i18n="backupAllProjects">สำรองทุกโปรเจกต์</button>
+                <button class="btn btn-secondary" id="btn-backup-active" type="button" data-i18n="backupActiveOnly">สำรองเฉพาะโปรเจกต์ปัจจุบัน</button>
             </div>
         </div>
     </div>
@@ -644,69 +693,76 @@
     <!-- Wayfarer Import Choice Modal -->
     <div id="wayfarer-import-modal-overlay" class="modal-overlay">
         <div class="modal modal-narrow" id="wayfarer-import-modal">
-            <h3 data-i18n="wayfarerImportTitle">📡 พบ Wayspot จาก Wayfarer</h3>
-            <p id="wayfarer-import-desc" style="font-size: 13px; color: var(--text-secondary); margin-top: -6px;"></p>
-            <div class="flex-column-gap-12 margin-t-15">
-                <button class="btn btn-primary" id="btn-wayfarer-import-all" data-i18n="wayfarerImportAll">นำเข้าข้อมูลทั้งหมด</button>
-                <button class="btn btn-secondary" id="btn-wayfarer-import-user-only" data-i18n="wayfarerImportUserOnly">นำเข้าเฉพาะ Wayspot ที่เพิ่มเอง</button>
+            <div class="modal-head">
+                <h3 data-i18n="wayfarerImportTitle">พบ Wayspot จาก Wayfarer</h3>
+                <button class="icon-btn" id="btn-wayfarer-import-cancel" type="button" aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button>
             </div>
-            <div class="modal-buttons" style="margin-top: 20px;">
-                <button class="btn btn-danger" id="btn-wayfarer-import-cancel" data-i18n="btnCancel">ยกเลิก</button>
+            <p id="wayfarer-import-desc" class="modal-desc"></p>
+            <div class="form-stack">
+                <button class="btn btn-primary" id="btn-wayfarer-import-all" type="button" data-i18n="wayfarerImportAll">นำเข้าข้อมูลทั้งหมด</button>
+                <button class="btn btn-secondary" id="btn-wayfarer-import-user-only" type="button" data-i18n="wayfarerImportUserOnly">นำเข้าเฉพาะ Wayspot ที่เพิ่มเอง</button>
             </div>
         </div>
     </div>
 
     <!-- 3D Simulation Overlay -->
-    <div id="sim3d-overlay" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; z-index:10000; flex-direction:column; background:#080818; font-family: 'Noto Sans Thai', sans-serif;">
-        <div style="display:flex; justify-content:space-between; align-items:center; padding:10px 16px; background:rgba(0,0,0,0.65); backdrop-filter:blur(10px); flex-shrink:0; border-bottom:1px solid rgba(255,255,255,0.08);">
-            <div style="display:flex; align-items:center; gap:12px;">
-                <span style="color:white; font-size:15px; font-weight:700;">🎮 จำลองตำแหน่ง 3D</span>
-                <span style="color:#555; font-size:11px;" id="sim3d-hint">ลากเพื่อหมุน · Scroll ซูม · Pinch ซูม (มือถือ)</span>
+    <div id="sim3d-overlay" style="display:none;">
+        <div class="sim3d-bar">
+            <div class="sim3d-title">
+                <b data-i18n="uiSim3dTitle">จำลองตำแหน่ง 3D</b>
+                <span id="sim3d-hint" data-i18n="uiSim3dHint">ลากเพื่อหมุน, เลื่อน/จีบนิ้วเพื่อซูม</span>
             </div>
-            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; justify-content:flex-end;">
-                <select id="sim3d-layer-select" onchange="CA_Simulation3D.setMapLayer(this.value)" title="แผนที่พื้น 3D" style="background:rgba(255,255,255,0.1); color:#ddd; border:1px solid rgba(255,255,255,0.15); border-radius:8px; padding:6px 8px; cursor:pointer; font-size:13px; font-family:inherit;">
-                    <option value="auto" style="color:#000;">🗺️ ตามแผนที่หลัก</option>
-                    <option value="gmap_street" style="color:#000;">Google Maps</option>
-                    <option value="gmap_sat" style="color:#000;">Google ดาวเทียม</option>
-                    <option value="osm" style="color:#000;">OpenStreetMap</option>
-                    <option value="mapbox" style="color:#000;">Pokémon GO Style</option>
-                    <option value="cartodb_dark" style="color:#000;">Dark</option>
-                    <option value="esri_sat" style="color:#000;">ดาวเทียม (Esri)</option>
+            <div class="sim3d-actions">
+                <select id="sim3d-layer-select" class="sim3d-select" onchange="CA_Simulation3D.setMapLayer(this.value)">
+                    <option value="auto">ตามแผนที่หลัก</option>
+                    <option value="gmap_street">Google Maps</option>
+                    <option value="gmap_sat">Google ดาวเทียม</option>
+                    <option value="osm">OpenStreetMap</option>
+                    <option value="mapbox">Pokémon GO Style</option>
+                    <option value="cartodb_dark">Dark</option>
+                    <option value="esri_sat">ดาวเทียม (Esri)</option>
                 </select>
-                <button id="btn-sim3d-wayfarer" onclick="CA_Simulation3D.toggleWayfarer()" title="แสดง/ซ่อน POI จาก Wayfarer" style="background:rgba(255,255,255,0.1); color:#ddd; border:1px solid rgba(255,255,255,0.15); border-radius:8px; padding:6px 12px; cursor:pointer; font-size:13px;">📍 Wayfarer</button>
-                <button id="btn-sim3d-hidden" onclick="CA_Simulation3D.toggleShowHidden()" title="แสดง/ซ่อนจุดที่ถูกซ่อนบนแผนที่หลัก" style="background:rgba(255,255,255,0.1); color:#ddd; border:1px solid rgba(255,255,255,0.15); border-radius:8px; padding:6px 12px; cursor:pointer; font-size:13px;">🙈 จุดที่ซ่อน</button>
-                <button id="btn-sim3d-rings" onclick="CA_Simulation3D.toggleZoneRings()" style="background:rgba(255,255,255,0.1); color:#ddd; border:1px solid rgba(255,255,255,0.15); border-radius:8px; padding:6px 12px; cursor:pointer; font-size:13px;">⭕ รัศมี</button>
-                <button id="btn-sim3d-reset" style="background:rgba(255,255,255,0.1); color:#ddd; border:1px solid rgba(255,255,255,0.15); border-radius:8px; padding:6px 12px; cursor:pointer; font-size:13px;">🔄</button>
-                <button id="btn-sim3d-close" style="background:rgba(255,80,80,0.2); color:#ff8888; border:1px solid rgba(255,80,80,0.3); border-radius:8px; padding:6px 14px; cursor:pointer; font-size:13px; font-weight:600;">✕</button>
+                <button id="btn-sim3d-wayfarer" class="sim3d-btn" type="button" onclick="CA_Simulation3D.toggleWayfarer()">Wayfarer</button>
+                <button id="btn-sim3d-hidden" class="sim3d-btn" type="button" onclick="CA_Simulation3D.toggleShowHidden()">จุดที่ซ่อน</button>
+                <button id="btn-sim3d-rings" class="sim3d-btn" type="button" onclick="CA_Simulation3D.toggleZoneRings()">รัศมี</button>
+                <button id="btn-sim3d-reset" class="sim3d-btn sim3d-icon" type="button" aria-label="Reset"><svg class="ic ic-sm"><use href="#i-refresh"/></svg></button>
+                <button id="btn-sim3d-close" class="sim3d-btn sim3d-icon" type="button" aria-label="Close"><svg class="ic ic-sm"><use href="#i-x"/></svg></button>
             </div>
         </div>
-        <canvas id="sim3d-canvas" style="flex:1; display:block; width:100%; height:100%; outline:none;"></canvas>
+        <canvas id="sim3d-canvas"></canvas>
         <!-- Virtual joystick -->
-        <div id="sim3d-joystick" style="position:absolute; bottom:28px; left:28px; width:110px; height:110px; z-index:10001; touch-action:none; user-select:none; cursor:grab;">
-            <div style="position:absolute; inset:0; background:rgba(255,255,255,0.07); border:2px solid rgba(255,255,255,0.22); border-radius:50%; box-shadow:0 0 18px rgba(0,0,0,0.5);"></div>
-            <div id="sim3d-joystick-thumb" style="position:absolute; width:44px; height:44px; background:rgba(100,220,255,0.35); border:2px solid rgba(100,220,255,0.7); border-radius:50%; top:50%; left:50%; transform:translate(-50%,-50%); pointer-events:none;"></div>
+        <div id="sim3d-joystick">
+            <div class="sim3d-joystick-ring"></div>
+            <div id="sim3d-joystick-thumb"></div>
         </div>
     </div>
 
     <!-- Drag Drop Overlay -->
-    <div id="drag-drop-overlay" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.8); z-index:9999; justify-content:center; align-items:center; flex-direction:column; color:white; pointer-events:none; backdrop-filter: blur(5px);">
-        <div style="font-size: 80px; margin-bottom: 20px;">📥</div>
-        <h2 data-i18n="dragDropText">ลากไฟล์มาวางเพื่อนำเข้าข้อมูล</h2>
-        <div style="color: #ccc; font-size: 14px; margin-top: 10px;">(รองรับไฟล์ .json และ .kml)</div>
+    <div id="drag-drop-overlay" style="display:none;">
+        <div class="drop-card">
+            <svg class="ic"><use href="#i-download"/></svg>
+            <h2 data-i18n="dragDropText">ลากไฟล์มาวางเพื่อนำเข้าข้อมูล</h2>
+            <span>.json / .kml</span>
+        </div>
     </div>
 
     <!-- Modules -->
-    <script src="js/i18n-data.js?v=4.1.5"></script>
-    <script src="js/storage-manager.js?v=4.1.5"></script>
-    <script src="js/sync-provider.js?v=4.1.5"></script>
-    <script src="js/map-manager.js?v=4.1.5"></script>
-    <script src="js/ui-controller.js?v=4.1.5"></script>
-    <script src="js/collab-manager.js?v=4.1.5"></script>
-    <script src="js/poi-models.js?v=4.1.5"></script>
-    <script src="js/simulation-3d.js?v=4.1.5"></script>
-    <script src="js/live-poi-manager.js?v=4.1.5"></script>
+    <script src="js/i18n-data.js?v=5.0.1"></script>
+    <script src="js/storage-manager.js?v=5.0.1"></script>
+    <script src="js/sync-provider.js?v=5.0.1"></script>
+    <script src="js/map-manager.js?v=5.0.1"></script>
+    <script src="js/ui-controller.js?v=5.0.1"></script>
+    <script src="js/collab-manager.js?v=5.0.1"></script>
+    <script src="js/poi-models.js?v=5.0.1"></script>
+    <script src="js/simulation-3d.js?v=5.0.1"></script>
+    <script src="js/live-poi-manager.js?v=5.0.1"></script>
     <!-- Main App -->
-    <script src="app.js?v=4.1.5"></script>
+    <script src="js/changelog.js?v=5.0.1"></script>
+    <script src="js/custom-types.js?v=5.0.1"></script>
+    <script src="app.js?v=5.0.1"></script>
+    <script src="js/ui-shell.js?v=5.0.1"></script>
+    <script src="js/dpu-config.js?v=5.0.1"></script>
+    <script src="js/dpu-account.js?v=5.0.1"></script>
 </body>
 
 </html>

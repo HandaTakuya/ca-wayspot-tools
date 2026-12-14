@@ -44,11 +44,15 @@ const CA_Simulation3D = (() => {
         gym:         0xff3b30,
         caspot:      0x0bd3cd,
         cagym:       0xaf52de,
-        clwayspot:   0xf7931e,
-        clgymwayspot:0x34c759,
         powerspot:   0x911042
     };
-    const GYM_TYPES = new Set(['gym', 'cagym', 'clgymwayspot']);
+    const GYM_TYPES = new Set(['gym', 'cagym']);
+    // POI กำหนดเอง (js/custom-types.js) ใช้สีที่ผู้ใช้เลือก, แสดงเป็นโมเดล PokéStop
+    function typeHex(type) {
+        if (TYPE_COLORS[type] !== undefined) return TYPE_COLORS[type];
+        const ct = window.CA_CustomTypes && CA_CustomTypes.get(type);
+        return ct ? parseInt(ct.color.slice(1), 16) : 0x8e8e93;
+    }
 
     // ── Coordinate helpers ────────────────────────────────────────────────────
 
@@ -402,7 +406,7 @@ const CA_Simulation3D = (() => {
 
         Object.entries(spotsData).forEach(([id, spot]) => {
             const [x, z] = toXZ(spot.lat, spot.lng, cLat, cLng);
-            const hex = TYPE_COLORS[spot.type] || 0x007aff;
+            const hex = typeHex(spot.type);
             const entry = { objects: [], rings: [], wayfarer: !!spot.wayfarer, hidden: !!spot.hidden };
             poiEntries.push(entry);
 
@@ -448,10 +452,10 @@ const CA_Simulation3D = (() => {
         let html = '<div style="display:flex;flex-wrap:wrap;gap:5px;padding:6px 12px;">';
         spotList.forEach(sp => {
             const d = haversine(cLat, cLng, sp.lat, sp.lng);
-            const typeHex = '#' + (TYPE_COLORS[sp.type] || 0x007aff).toString(16).padStart(6, '0');
+            const typeHexStr = '#' + typeHex(sp.type).toString(16).padStart(6, '0');
             const distCol = d < 20 ? '#ff5555' : d < 45 ? '#ffaa22' : '#44dd88';
             const distLabel = d < 1 ? 'ตรงจุดศูนย์กลาง' : `${d.toFixed(0)}m`;
-            html += `<div style="background:rgba(0,0,0,0.45);border-radius:6px;padding:4px 10px;font-size:11px;border-left:3px solid ${typeHex};">
+            html += `<div style="background:rgba(0,0,0,0.45);border-radius:6px;padding:4px 10px;font-size:11px;border-left:3px solid ${typeHexStr};">
                 <span style="color:#ddd;">${sp.name || '(ไม่มีชื่อ)'}</span>
                 <span style="color:${distCol};margin-left:8px;font-weight:600;">${distLabel}</span>
             </div>`;
@@ -535,10 +539,13 @@ const CA_Simulation3D = (() => {
         const pad   = document.getElementById('sim3d-joystick');
         const thumb = document.getElementById('sim3d-joystick-thumb');
         if (!pad || !thumb) return;
-
-        const maxR = pad.offsetWidth / 2 - 24; // max thumb travel radius
+        // pad เป็น element ถาวรใน index.html — ผูก listener ครั้งเดียวพอ
+        // (เดิมผูกซ้ำทุกครั้งที่เปิด 3D ทำให้ handler ซ้อนเพิ่มขึ้นเรื่อยๆ)
+        if (pad.dataset.bound) return;
+        pad.dataset.bound = '1';
 
         function move(e) {
+            const maxR = pad.offsetWidth / 2 - 24; // max thumb travel radius
             const rect = pad.getBoundingClientRect();
             const px = e.clientX - (rect.left + rect.width  / 2);
             const py = e.clientY - (rect.top  + rect.height / 2);
@@ -574,12 +581,16 @@ const CA_Simulation3D = (() => {
 
     function initDoubleClickMove() {
         if (!renderer) return;
+        // canvas เป็น element ถาวร — ผูก dblclick ครั้งเดียว และอ่าน camera/controls
+        // ตัวปัจจุบันตอนเกิด event แทนการจับตัวเก่าไว้ใน closure
+        if (renderer.domElement.dataset.dblBound) return;
+        renderer.domElement.dataset.dblBound = '1';
         const raycaster = new THREE.Raycaster();
         const ground    = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
         const hit       = new THREE.Vector3();
 
         renderer.domElement.addEventListener('dblclick', e => {
-            if (!playerGroup) return;
+            if (!playerGroup || !renderer || !camera || !controls) return;
             const rect  = renderer.domElement.getBoundingClientRect();
             const mouse = new THREE.Vector2(
                 ((e.clientX - rect.left) / rect.width)  *  2 - 1,
@@ -596,13 +607,18 @@ const CA_Simulation3D = (() => {
 
     function dispose() {
         if (animId) { cancelAnimationFrame(animId); animId = null; }
+        if (controls) controls.dispose(); // ถอด pointer/wheel listener ของ OrbitControls ออกจาก canvas
         if (renderer) { renderer.dispose(); renderer = null; }
         if (scene) {
+            const disposeMat = m => {
+                for (const k in m) { const v = m[k]; if (v && v.isTexture) v.dispose(); }
+                m.dispose();
+            };
             scene.traverse(o => {
                 if (o.geometry) o.geometry.dispose();
                 if (o.material) {
-                    if (Array.isArray(o.material)) o.material.forEach(m => m.dispose());
-                    else o.material.dispose();
+                    if (Array.isArray(o.material)) o.material.forEach(disposeMat);
+                    else disposeMat(o.material);
                 }
             });
         }
@@ -721,12 +737,14 @@ const CA_Simulation3D = (() => {
 
     // ป้ายปุ่มบอกสถานะปัจจุบัน (เหมือนปุ่มรัศมีเดิม: ⭕ = เปิดอยู่, 🚫 = ปิดอยู่)
     function syncFilterButtons() {
+        // สถานะเปิด/ปิดแสดงด้วย .is-on (ปุ่มไฮไลต์) แทนอีโมจิ
+        const t = (k, fb) => (typeof CA_UI !== 'undefined' ? CA_UI.t(k) : fb);
         const rings = document.getElementById('btn-sim3d-rings');
-        if (rings) rings.textContent = ringsOn ? '⭕ รัศมี' : '🚫 รัศมี';
+        if (rings) { rings.textContent = t('uiSim3dRings', 'รัศมี'); rings.classList.toggle('is-on', ringsOn); }
         const wf = document.getElementById('btn-sim3d-wayfarer');
-        if (wf) wf.textContent = getFlag(SIM3D_SHOW_WAYFARER_KEY, true) ? '📍 Wayfarer' : '🚫 Wayfarer';
+        if (wf) { wf.textContent = 'Wayfarer'; wf.classList.toggle('is-on', getFlag(SIM3D_SHOW_WAYFARER_KEY, true)); }
         const hid = document.getElementById('btn-sim3d-hidden');
-        if (hid) hid.textContent = getFlag(SIM3D_SHOW_HIDDEN_KEY, false) ? '👁 จุดที่ซ่อน' : '🙈 จุดที่ซ่อน';
+        if (hid) { hid.textContent = t('uiSim3dHidden', 'จุดที่ซ่อน'); hid.classList.toggle('is-on', getFlag(SIM3D_SHOW_HIDDEN_KEY, false)); }
     }
 
     function disposeGround() {
