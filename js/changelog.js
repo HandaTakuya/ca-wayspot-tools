@@ -5,7 +5,7 @@
  *   (จำใน localStorage 'caWayspotSeenVersion'); ผู้ใช้ใหม่ที่เห็นหน้าต้อนรับอยู่แล้วไม่ต้องเห็นซ้ำ
  * - กดเลขเวอร์ชันในการตั้งค่า > ทั่วไป: บันทึกการอัปเดตทุกเวอร์ชัน
  *
- * อัปเดตเวอร์ชันใหม่: เพิ่มรายการบนสุดของ CHANGELOG แล้วเปลี่ยน ?v= ใน index.html / sw.js ให้ตรงกัน
+ * อัปเดตเวอร์ชันใหม่: เพิ่มรายการบนสุดของ CHANGELOG แล้วเปลี่ยน ?v= ใน index.html และ APP_VERSION ใน sw.js ให้ตรงกัน
  */
 const CA_CHANGELOG = [
     {
@@ -14,6 +14,9 @@ const CA_CHANGELOG = [
         th: {
             title: 'ลื่นขึ้น และไอคอนใหม่',
             items: [
+                'ใช้งานแบบออฟไลน์ได้: เปิดแอปและดูแผนที่ที่วางแผนไว้ได้แม้ไม่มีเน็ต (แผนที่พื้นหลังต้องเคยโหลดไว้)',
+                'ไอคอนแอปใหม่ เวลาติดตั้งลงหน้าจอโฮม',
+                'ปิดช่องโหว่ความปลอดภัยเมื่อนำเข้าไฟล์ backup หรือทำงานร่วมกันกับผู้อื่น',
                 'แผนที่ไม่กระตุกแล้วเมื่อเปิด S2 Grid ที่ซูมใกล้ (วาดเส้นกริดเร็วขึ้นมาก)',
                 'หน้า 3D ไม่หน่วงลงเมื่อเปิด-ปิดหลายรอบ และคืนหน่วยความจำได้ครบ',
                 'ลากหมุดลื่นขึ้น',
@@ -23,6 +26,9 @@ const CA_CHANGELOG = [
         en: {
             title: 'Smoother, with new icons',
             items: [
+                'Works offline: open the app and view your planned pins without a connection (map tiles must have been loaded before)',
+                'New app icon when installed to the home screen',
+                'Fixed a security issue when importing backup files or collaborating with others',
                 'No more map stutter with the S2 Grid on at close zoom (grid draws much faster)',
                 'The 3D view no longer slows down after opening it many times, and frees its memory',
                 'Smoother pin dragging',
