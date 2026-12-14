@@ -253,7 +253,7 @@ window.CA_LivePOI = (function () {
         // อยู่แล้วจะไม่มีทางเปิด popup ได้จากการคลิก marker บนแผนที่)
         const isHidden = hiddenIds.has(poi.id);
         // ไม่มีปุ่มล็อคมาแข่งพื้นที่เหมือน Wayspot ของผู้ใช้เอง — เลื่อนมาชิดซ้ายสุด
-        const hideBtn = `<button class="spot-card-btn${isHidden ? ' active' : ''}" onclick="window.CA_LivePOI.toggleHidden('${poi.id}')" title="${isHidden ? t('btnShowSpot') : t('btnHideSpot')}"><svg class="ic"><use href="#i-${isHidden ? 'eye-off' : 'eye'}"/></svg></button>`;
+        const hideBtn = `<button class="spot-card-btn${isHidden ? ' active' : ''}" onclick="window.CA_LivePOI.toggleHidden(${CA_UI.jsArg(poi.id)})" title="${isHidden ? t('btnShowSpot') : t('btnHideSpot')}"><svg class="ic"><use href="#i-${isHidden ? 'eye-off' : 'eye'}"/></svg></button>`;
         return CA_UI.spotCardHTML({
             name: poi.name,
             typeLabel: typeLabel.replace(/ [🔵🔴🌸🟣🍊🟡🟢]/, ''),

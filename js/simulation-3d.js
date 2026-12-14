@@ -456,7 +456,7 @@ const CA_Simulation3D = (() => {
             const distCol = d < 20 ? '#ff5555' : d < 45 ? '#ffaa22' : '#44dd88';
             const distLabel = d < 1 ? 'ตรงจุดศูนย์กลาง' : `${d.toFixed(0)}m`;
             html += `<div style="background:rgba(0,0,0,0.45);border-radius:6px;padding:4px 10px;font-size:11px;border-left:3px solid ${typeHexStr};">
-                <span style="color:#ddd;">${sp.name || '(ไม่มีชื่อ)'}</span>
+                <span style="color:#ddd;">${sp.name ? CA_UI.escapeHTML(String(sp.name)) : '(ไม่มีชื่อ)'}</span>
                 <span style="color:${distCol};margin-left:8px;font-weight:600;">${distLabel}</span>
             </div>`;
         });

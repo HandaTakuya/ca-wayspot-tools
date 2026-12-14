@@ -271,7 +271,7 @@ window.CAWayspotApp = (function () {
         const lockBadge = locked ? `<span class="lock-badge"><svg class="ic"><use href="#i-lock"/></svg></span>` : '';
         return L.divIcon({
             className: 'custom-icon-wrapper',
-            html: `<div class="custom-icon-inner"><img crossorigin="anonymous" src="${getImageUrl(imgUrl, type)}" class="custom-marker${locked ? ' marker-locked' : ''}" style="border-color: ${borderColor}; width: ${iconSize}px; height: ${iconSize}px;" onerror="this.src='https://upload.wikimedia.org/wikipedia/commons/thumb/5/51/Pokebola-pokeball-png-0.png/600px-Pokebola-pokeball-png-0.png'">${lockBadge}</div>`,
+            html: `<div class="custom-icon-inner"><img crossorigin="anonymous" src="${CA_UI.escapeHTML(getImageUrl(imgUrl, type))}" class="custom-marker${locked ? ' marker-locked' : ''}" style="border-color: ${borderColor}; width: ${iconSize}px; height: ${iconSize}px;" onerror="this.src='https://upload.wikimedia.org/wikipedia/commons/thumb/5/51/Pokebola-pokeball-png-0.png/600px-Pokebola-pokeball-png-0.png'">${lockBadge}</div>`,
             iconSize: [iconSize, iconSize], iconAnchor: [iconSize / 2, iconSize / 2]
         });
     }
@@ -391,8 +391,8 @@ window.CAWayspotApp = (function () {
             color: styleInfo.color,
             imgUrl: getImageUrl(spot.imgUrl, spot.type),
             corner: `
-                <button class="spot-card-btn${spot.locked ? ' active' : ''}" onclick="window.CAWayspotApp.toggleLock('${id}')" title="${spot.locked ? CA_UI.t('btnUnlock') : CA_UI.t('btnLock')}"><svg class="ic"><use href="#i-${spot.locked ? 'unlock' : 'lock'}"/></svg></button>
-                <button class="spot-card-btn${spot.hidden ? ' active' : ''}" onclick="window.CAWayspotApp.toggleHidden('${id}')" title="${spot.hidden ? CA_UI.t('btnShowSpot') : CA_UI.t('btnHideSpot')}"><svg class="ic"><use href="#i-${spot.hidden ? 'eye-off' : 'eye'}"/></svg></button>`,
+                <button class="spot-card-btn${spot.locked ? ' active' : ''}" onclick="window.CAWayspotApp.toggleLock(${CA_UI.jsArg(id)})" title="${spot.locked ? CA_UI.t('btnUnlock') : CA_UI.t('btnLock')}"><svg class="ic"><use href="#i-${spot.locked ? 'unlock' : 'lock'}"/></svg></button>
+                <button class="spot-card-btn${spot.hidden ? ' active' : ''}" onclick="window.CAWayspotApp.toggleHidden(${CA_UI.jsArg(id)})" title="${spot.hidden ? CA_UI.t('btnShowSpot') : CA_UI.t('btnHideSpot')}"><svg class="ic"><use href="#i-${spot.hidden ? 'eye-off' : 'eye'}"/></svg></button>`,
             badges: spot.source === 'wayfarer' ? [`<span class="spot-card-badge">📡 ${CA_UI.t('livePoiFromWayfarerSuffix')}</span>`] : [],
             boxes: [
                 { label: CA_UI.t('radiusLabel').replace(' (เมตร)', '').replace(' (meters)', ''), value: `${spot.radius} m`, wide: true },
@@ -400,8 +400,8 @@ window.CAWayspotApp = (function () {
             ],
             footer: `
                 <div class="popup-buttons">
-                    <button class="popup-btn btn-edit-popup" onclick="window.CAWayspotApp.openEditModal('${id}')">${CA_UI.t('btnEdit')}</button>
-                    <button class="popup-btn btn-del-popup" onclick="window.CAWayspotApp.removeSpot('${id}')">${CA_UI.t('btnDelete')}</button>
+                    <button class="popup-btn btn-edit-popup" onclick="window.CAWayspotApp.openEditModal(${CA_UI.jsArg(id)})">${CA_UI.t('btnEdit')}</button>
+                    <button class="popup-btn btn-del-popup" onclick="window.CAWayspotApp.removeSpot(${CA_UI.jsArg(id)})">${CA_UI.t('btnDelete')}</button>
                 </div>`,
         });
         spot.marker.bindPopup(content, { className: 'spot-popup', minWidth: 260, maxWidth: 260 });
@@ -423,8 +423,8 @@ window.CAWayspotApp = (function () {
                 <div class="info-item${spot.hidden ? ' info-item-hidden' : ''}">
                     <input type="checkbox" class="info-item-checkbox" ${spot.hidden ? '' : 'checked'}
                         title="${CA_UI.t('hideItemTooltip')}"
-                        onchange="window.CAWayspotApp.toggleHidden('${id}')">
-                    <div class="info-item-body info-item-row" onclick="window.CAWayspotApp.jumpToSpot('${id}')">
+                        onchange="window.CAWayspotApp.toggleHidden(${CA_UI.jsArg(id)})">
+                    <div class="info-item-body info-item-row" onclick="window.CAWayspotApp.jumpToSpot(${CA_UI.jsArg(id)})">
                         <div class="info-item-thumb" style="border-color: ${getStyleByType(spot.type).color};">
                             <img loading="lazy" crossorigin="anonymous" src="${CA_UI.escapeHTML(getImageUrl(spot.imgUrl, spot.type))}" onerror="this.remove()">
                         </div>
@@ -458,7 +458,7 @@ window.CAWayspotApp = (function () {
             const allHidden = counts[c.id] > 0 && hiddenCounts[c.id] === counts[c.id];
             const headerCheckbox = counts[c.id] > 0 && !c.noHideAll
                 ? `<label class="info-category-hideall" title="${CA_UI.t('hideAllTooltip')}" onclick="event.stopPropagation()">
-                     <input type="checkbox" ${allHidden ? '' : 'checked'} onchange="window.CAWayspotApp.setAllHiddenForType('${c.id}', !this.checked)">
+                     <input type="checkbox" ${allHidden ? '' : 'checked'} onchange="window.CAWayspotApp.setAllHiddenForType(${CA_UI.jsArg(c.id)}, !this.checked)">
                    </label>`
                 : '';
             finalHTML += `<div class="info-category" style="--cat-color: ${c.color};"><h4>
@@ -487,8 +487,8 @@ window.CAWayspotApp = (function () {
                         <div class="info-item${p.hidden ? ' info-item-hidden' : ''}">
                             <input type="checkbox" class="info-item-checkbox" ${p.hidden ? '' : 'checked'}
                                 title="${CA_UI.t('hideItemTooltip')}"
-                                onchange="window.CA_LivePOI.toggleHidden('${p.id}'); window.CAWayspotApp.refreshInfoPanel();">
-                            <div class="info-item-body info-item-row" onclick="window.CA_LivePOI.jumpTo('${p.id}')">
+                                onchange="window.CA_LivePOI.toggleHidden(${CA_UI.jsArg(p.id)}); window.CAWayspotApp.refreshInfoPanel();">
+                            <div class="info-item-body info-item-row" onclick="window.CA_LivePOI.jumpTo(${CA_UI.jsArg(p.id)})">
                                 <div class="info-item-thumb" style="border-color: ${c.color};">
                                     ${p.imgUrl ? `<img loading="lazy" crossorigin="anonymous" src="${CA_UI.escapeHTML(p.imgUrl)}" onerror="this.remove()">` : ''}
                                 </div>
@@ -503,7 +503,7 @@ window.CAWayspotApp = (function () {
                 if (!content) content = `<div class="info-empty">-</div>`;
                 const label = CA_UI.t(c.labelKey);
                 const headerCheckbox = `<label class="info-category-hideall" title="${CA_UI.t('hideAllTooltip')}" onclick="event.stopPropagation()">
-                    <input type="checkbox" ${typeOn ? 'checked' : ''} onchange="window.CAWayspotApp.setLivePoiTypeVisible('${c.id}', this.checked)">
+                    <input type="checkbox" ${typeOn ? 'checked' : ''} onchange="window.CAWayspotApp.setLivePoiTypeVisible(${CA_UI.jsArg(c.id)}, this.checked)">
                 </label>`;
                 finalHTML += `<div class="info-category" style="--cat-color: ${c.color};"><h4>
                     <span class="info-category-title">${label.split(' ')[0]} ${label.split(' ')[1] || ''} <small>📡 ${CA_UI.t('livePoiFromWayfarerSuffix')}</small></span>
@@ -1436,10 +1436,10 @@ window.CAWayspotApp = (function () {
             const partial = checkedCount > 0 && !allChecked;
             const styleInfo = getStyleByType(type);
             html += `<div class="info-category"><h4 style="color:${styleInfo.color};">
-                <span>${styleInfo.typeName} (${CA_UI.t('countLabel')} ${items.length})</span>
+                <span>${CA_UI.escapeHTML(styleInfo.typeName)} (${CA_UI.t('countLabel')} ${items.length})</span>
                 <label class="info-category-selectall" title="${CA_UI.t('selectAllTooltip')}" onclick="event.stopPropagation()">
                     <input type="checkbox" ${allChecked ? 'checked' : ''} data-partial="${partial}"
-                        onchange="window.CAWayspotApp.toggleSelectAllCategory('spot','${type}', this.checked)">
+                        onchange="window.CAWayspotApp.toggleSelectAllCategory('spot',${CA_UI.jsArg(type)}, this.checked)">
                 </label>
             </h4>`;
             items.forEach(({ id, spot }) => {
@@ -1447,8 +1447,8 @@ window.CAWayspotApp = (function () {
                 html += `
                     <div class="info-item">
                         <input type="checkbox" class="info-item-checkbox" ${checked ? 'checked' : ''}
-                            onchange="window.CAWayspotApp.toggleSelectionItem('spot','${id}', this.checked)">
-                        <div class="info-item-body" onclick="window.CAWayspotApp.jumpToSpot('${id}')">
+                            onchange="window.CAWayspotApp.toggleSelectionItem('spot',${CA_UI.jsArg(id)}, this.checked)">
+                        <div class="info-item-body" onclick="window.CAWayspotApp.jumpToSpot(${CA_UI.jsArg(id)})">
                             <b>${CA_UI.escapeHTML(spot.name) || CA_UI.t('unnamedAlert')}</b>
                             <span class="info-item-coords">📍 ${spot.lat.toFixed(5)}, ${spot.lng.toFixed(5)}</span>
                         </div>
@@ -1477,7 +1477,7 @@ window.CAWayspotApp = (function () {
                     <span>${liveLabels[type]} ${CA_UI.t('livePoiFromWayfarerSuffix')} (${CA_UI.t('countLabel')} ${items.length})</span>
                     <label class="info-category-selectall" title="${CA_UI.t('selectAllTooltip')}" onclick="event.stopPropagation()">
                         <input type="checkbox" ${allChecked ? 'checked' : ''} data-partial="${partial}"
-                            onchange="window.CAWayspotApp.toggleSelectAllCategory('live','${type}', this.checked)">
+                            onchange="window.CAWayspotApp.toggleSelectAllCategory('live',${CA_UI.jsArg(type)}, this.checked)">
                     </label>
                 </h4>`;
                 items.forEach(p => {
@@ -1485,8 +1485,8 @@ window.CAWayspotApp = (function () {
                     html += `
                         <div class="info-item">
                             <input type="checkbox" class="info-item-checkbox" ${checked ? 'checked' : ''}
-                                onchange="window.CAWayspotApp.toggleSelectionItem('live','${p.id}', this.checked)">
-                            <div class="info-item-body" onclick="window.CA_LivePOI.jumpTo('${p.id}')">
+                                onchange="window.CAWayspotApp.toggleSelectionItem('live',${CA_UI.jsArg(p.id)}, this.checked)">
+                            <div class="info-item-body" onclick="window.CA_LivePOI.jumpTo(${CA_UI.jsArg(p.id)})">
                                 <b>${CA_UI.escapeHTML(p.name)}</b>
                                 <span class="info-item-coords">📍 ${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}</span>
                             </div>

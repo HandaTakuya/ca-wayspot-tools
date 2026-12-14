@@ -102,6 +102,13 @@ const CA_UI = {
         return str.replace(/[&<>'"]/g, tag => charsToReplace[tag] || tag);
     },
 
+    // ค่าที่จะใส่เป็นอาร์กิวเมนต์ใน onclick="fn(...)" — ได้ string literal ของ JS ที่
+    // escape สำหรับ attribute แล้ว (ใส่เองไม่ต้องครอบด้วย ' ') กัน id/type จากไฟล์
+    // นำเข้าหรือห้องทำงานร่วมกันหลุดออกมาเป็นโค้ด
+    jsArg(v) {
+        return this.escapeHTML(JSON.stringify(String(v ?? '')));
+    },
+
     // Popup card shared by user Wayspots and Live POIs — hero photo with the
     // name and type badge floating over it, then an icon-box info grid
     // (same layout as the pogodpu.com Pokédex detail page).
